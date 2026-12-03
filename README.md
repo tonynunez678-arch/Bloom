@@ -11,7 +11,7 @@ See [docs/Bloom.md](docs/Bloom.md) for the full design.
 | 1. Seed cafes | 17 popular San Jose cafes in `db/seed/san_jose_cafes.csv`; 10 have coordinates, 7 need geocoding (see below) |
 | 2. Check-in flow | API done (`POST /cafes/{id}/checkins`, 50m rule). Browser speed test and mic capture still to do |
 | 3. Photo auto-tagging | Schema ready (`photos.tags`); tagging job not built |
-| 4. Map + list ranked by mode | API done (`GET /cafes`); frontend not started |
+| 4. Map + list ranked by mode | Done: Next.js + Leaflet app in `web/` |
 | 5. Live status that fades over time | Time-decayed scoring done |
 
 ## How scoring works (`api/app/scoring.py`)
@@ -42,6 +42,14 @@ psql "$DATABASE_URL" -f ../db/migrations/001_init.sql -f ../db/seed/cafes.sql
 ```
 
 Then try `http://localhost:8000/cafes?lat=37.3352&lng=-121.8811&mode=focus&radius_m=3000` (near SJSU), or the interactive docs at `/docs`.
+
+### Frontend
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:3000, forwards /api/* to the API on :8000 (override with BLOOM_API_URL)
+```
 
 ## Cafe seed list
 
