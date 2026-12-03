@@ -1,12 +1,20 @@
--- PLACEHOLDER seed data: fictional cafes clustered around a sample point
--- (40.7128, -74.0060). Replace with 20-30 real cafes in your city before
--- collecting real check-ins.
+-- Generated from san_jose_cafes.csv by api/scripts/cafes_csv.py. Do not edit by hand.
+-- 10 cafes with coordinates; 7 waiting for geocoding.
+-- pending: Voltaire Coffee Roasters (360 S Market St Ste 80, San Jose, CA 95113)
+-- pending: Coffee & Water Lab (603 Saratoga Ave Ste 40, San Jose, CA 95129)
+-- pending: Bijan Bakery & Cafe (170 S Market St Ste 110, San Jose, CA 95113)
+-- pending: Hannah Coffee & Sweets (754 The Alameda Ste 80, San Jose, CA 95126)
+-- pending: Philz Coffee (Willow Glen) (1115 Lincoln Ave, San Jose, CA 95125)
+-- pending: Peet's Coffee (Willow Glen) (1140 Lincoln Ave Ste C, San Jose, CA 95125)
+-- pending: Qishr Coffee House (90 Skyport Dr Ste 140, San Jose, CA 95110)
 INSERT INTO cafes (name, address, location) VALUES
-  ('Petal & Pour',       'Sample St 1',  ST_MakePoint(-74.0060, 40.7128)::geography),
-  ('Steam Garden',       'Sample St 2',  ST_MakePoint(-74.0042, 40.7139)::geography),
-  ('The Quiet Grind',    'Sample St 3',  ST_MakePoint(-74.0081, 40.7115)::geography),
-  ('Golden Hour Coffee', 'Sample St 4',  ST_MakePoint(-74.0025, 40.7150)::geography),
-  ('Brick & Bean',       'Sample St 5',  ST_MakePoint(-74.0098, 40.7102)::geography),
-  ('Low Light Roasters', 'Sample St 6',  ST_MakePoint(-74.0070, 40.7161)::geography),
-  ('Common Table',       'Sample St 7',  ST_MakePoint(-74.0011, 40.7121)::geography),
-  ('Fern Cafe',          'Sample St 8',  ST_MakePoint(-74.0110, 40.7140)::geography);
+  ('Philz Coffee', '118 Paseo de San Antonio Walk, San Jose, CA 95112', ST_MakePoint(-121.885099, 37.333597)::geography),
+  ('Nirvana Soul', '315 S 1st St, San Jose, CA 95113', ST_MakePoint(-121.887134, 37.331119)::geography),
+  ('Academic Coffee', '499 S 2nd St, San Jose, CA 95113', ST_MakePoint(-121.88414, 37.32907)::geography),
+  ('Con Azucar Cafe', '101 E Santa Clara St, San Jose, CA 95113', ST_MakePoint(-121.888433, 37.337381)::geography),
+  ('Voyager Craft Coffee (Downtown)', '111 W St John St Ste 100, San Jose, CA 95113', ST_MakePoint(-121.894099, 37.337402)::geography),
+  ('Voyager Craft Coffee (Park Ave)', '1070 Park Ave, San Jose, CA 95126', ST_MakePoint(-121.910324, 37.325818)::geography),
+  ('Lacàphê', '740 Story Rd Unit 5, San Jose, CA 95122', ST_MakePoint(-121.85826, 37.32885)::geography),
+  ('Moonwake Coffee Roasters', '1412 Saratoga Ave, San Jose, CA 95129', ST_MakePoint(-121.98346, 37.29826)::geography),
+  ('Roy''s Station Coffee & Tea', '197 Jackson St, San Jose, CA 95112', ST_MakePoint(-121.89468, 37.348985)::geography),
+  ('T-Square Coffee & Tea', '1102 Bird Ave Ste 20, San Jose, CA 95125', ST_MakePoint(-121.895201, 37.311084)::geography);

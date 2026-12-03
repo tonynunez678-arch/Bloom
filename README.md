@@ -8,7 +8,7 @@ See [docs/Bloom.md](docs/Bloom.md) for the full design.
 
 | MVP step | Status |
 |---|---|
-| 1. Seed cafes | Placeholder cafes in `db/seed/cafes.sql`; replace with real ones in your city |
+| 1. Seed cafes | 17 popular San Jose cafes in `db/seed/san_jose_cafes.csv`; 10 have coordinates, 7 need geocoding (see below) |
 | 2. Check-in flow | API done (`POST /cafes/{id}/checkins`, 50m rule). Browser speed test and mic capture still to do |
 | 3. Photo auto-tagging | Schema ready (`photos.tags`); tagging job not built |
 | 4. Map + list ranked by mode | API done (`GET /cafes`); frontend not started |
@@ -41,7 +41,19 @@ psql "$DATABASE_URL" -f ../db/migrations/001_init.sql -f ../db/seed/cafes.sql
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-Then try `http://localhost:8000/cafes?lat=40.7128&lng=-74.006&mode=focus`, or the interactive docs at `/docs`.
+Then try `http://localhost:8000/cafes?lat=37.3352&lng=-121.8811&mode=focus&radius_m=3000` (near SJSU), or the interactive docs at `/docs`.
+
+## Cafe seed list
+
+`db/seed/san_jose_cafes.csv` is the source of truth. `db/seed/cafes.sql` is generated from it, and a test fails if the two drift apart.
+
+```bash
+cd api
+python -m scripts.cafes_csv geocode ../db/seed/san_jose_cafes.csv          # fill missing coordinates (needs internet access to nominatim.openstreetmap.org)
+python -m scripts.cafes_csv build ../db/seed/san_jose_cafes.csv ../db/seed/cafes.sql
+```
+
+Coordinates for the first 10 cafes came from public business directories (mostly frankiapp.com). Geocoded ones are marked `nominatim (unverified)`. Check pins on a map before relying on them, since check-ins are only accepted within 50m.
 
 ## Tests
 

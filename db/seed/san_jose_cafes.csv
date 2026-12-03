@@ -1,0 +1,18 @@
+name,address,neighborhood,lat,lng,coord_source,notes
+Philz Coffee,"118 Paseo de San Antonio Walk, San Jose, CA 95112",Downtown,37.333597,-121.885099,frankiapp.com,
+Nirvana Soul,"315 S 1st St, San Jose, CA 95113",SoFA,37.331119,-121.887134,frankiapp.com,
+Academic Coffee,"499 S 2nd St, San Jose, CA 95113",Downtown,37.32907,-121.88414,frankiapp.com,
+Con Azucar Cafe,"101 E Santa Clara St, San Jose, CA 95113",Downtown,37.337381,-121.888433,frankiapp.com,
+Voyager Craft Coffee (Downtown),"111 W St John St Ste 100, San Jose, CA 95113",Downtown,37.337402,-121.894099,frankiapp.com,
+Voyager Craft Coffee (Park Ave),"1070 Park Ave, San Jose, CA 95126",Midtown,37.325818,-121.910324,frankiapp.com,
+Lacàphê,"740 Story Rd Unit 5, San Jose, CA 95122",East San Jose,37.32885,-121.85826,frankiapp.com,
+Moonwake Coffee Roasters,"1412 Saratoga Ave, San Jose, CA 95129",West San Jose,37.29826,-121.98346,frankiapp.com,MapQuest shows 1312-1348 Saratoga Ave; most sources say 1412
+Roy's Station Coffee & Tea,"197 Jackson St, San Jose, CA 95112",Japantown,37.348985,-121.89468,frankiapp.com + latlong.net,Two sources agree
+T-Square Coffee & Tea,"1102 Bird Ave Ste 20, San Jose, CA 95125",Willow Glen,37.311084,-121.895201,frankiapp.com,
+Voltaire Coffee Roasters,"360 S Market St Ste 80, San Jose, CA 95113",Downtown,,,,One source lists 96 S 1st St instead
+Coffee & Water Lab,"603 Saratoga Ave Ste 40, San Jose, CA 95129",West San Jose,,,,
+Bijan Bakery & Cafe,"170 S Market St Ste 110, San Jose, CA 95113",Downtown,,,,Reviewers mention inconsistent hours
+Hannah Coffee & Sweets,"754 The Alameda Ste 80, San Jose, CA 95126",The Alameda,,,,
+Philz Coffee (Willow Glen),"1115 Lincoln Ave, San Jose, CA 95125",Willow Glen,,,,
+Peet's Coffee (Willow Glen),"1140 Lincoln Ave Ste C, San Jose, CA 95125",Willow Glen,,,,Chain
+Qishr Coffee House,"90 Skyport Dr Ste 140, San Jose, CA 95110",North San Jose,,,,Address from a single source; confirm
