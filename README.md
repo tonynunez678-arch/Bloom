@@ -4,6 +4,26 @@
 
 See [docs/Bloom.md](docs/Bloom.md) for the full design.
 
+## Quick start
+
+Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bash
+git clone https://github.com/tonynunez678-arch/Bloom.git
+cd Bloom
+docker compose up --build
+```
+
+Then open http://localhost:3000. The first start takes a few minutes: it builds the images and downloads the CLIP model (~150 MB).
+
+To see ranked results before anyone has checked in, add FAKE demo check-ins (development only):
+
+```bash
+docker compose exec api python -m scripts.demo_checkins
+```
+
+To start over with a fresh database (for example after the cafe list changes): `docker compose down -v`, then `docker compose up --build`. This deletes all check-ins and photos.
+
 ## Status
 
 | MVP step | Status |

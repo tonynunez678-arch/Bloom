@@ -8,8 +8,12 @@ services:
     ports: ["5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./db/migrations:/docker-entrypoint-initdb.d/1-migrations:ro
-      - ./db/seed/cafes.sql:/docker-entrypoint-initdb.d/2-seed.sql:ro
+      # Runs once, when the database volume is first created. Postgres only
+      # runs .sql files placed directly in this folder, so list each file
+      # (and add new migrations here).
+      - ./db/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./db/migrations/002_photo_tagging.sql:/docker-entrypoint-initdb.d/002_photo_tagging.sql:ro
+      - ./db/seed/cafes.sql:/docker-entrypoint-initdb.d/900_seed_cafes.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bloom"]
       interval: 2s
@@ -41,6 +45,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      args:
+        # Baked into the build: the web server forwards /api/* here.
+        BLOOM_API_URL: http://api:8000
+    ports: ["3000:3000"]
+    depends_on:
+      - api
 
 volumes:
   pgdata:
