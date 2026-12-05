@@ -1,14 +1,12 @@
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import scoring
-from contextlib import asynccontextmanager
-
+from . import scoring, speedtest
 from .db import close_pool, conn
-
 
 
 @asynccontextmanager
@@ -18,6 +16,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Bloom API", version="0.1.0", lifespan=lifespan)
+app.include_router(speedtest.router)
 
 MAX_CHECKIN_DISTANCE_M = 50
 REPORT_LOOKBACK = timedelta(days=60)

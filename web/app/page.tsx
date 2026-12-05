@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MODES, describe, formatDistance, searchCafes,
@@ -34,7 +35,7 @@ export default function Home() {
   const [cafes, setCafes] = useState<CafeResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const cardRefs = useRef(new Map<number, HTMLButtonElement>());
+  const cardRefs = useRef(new Map<number, HTMLElement>());
 
   useEffect(() => {
     let cancelled = false;
@@ -80,12 +81,14 @@ export default function Home() {
           {cafes === null && !error && <p className="status">Finding cafes…</p>}
           {cafes?.length === 0 && <p className="status">No cafes within {RADIUS_M / 1000} km yet.</p>}
           {cafes?.map((c) => (
-            <button
+            <article
               key={c.id}
               ref={(el) => { if (el) cardRefs.current.set(c.id, el); else cardRefs.current.delete(c.id); }}
               className="card"
               aria-current={c.id === selectedId}
+              tabIndex={0}
               onClick={() => setSelectedId(c.id)}
+              onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setSelectedId(c.id); }}
             >
               <div className="card-top">
                 <span className="card-name">{c.name}</span>
@@ -104,7 +107,12 @@ export default function Home() {
                   );
                 })}
               </div>
-            </button>
+              <div className="card-actions">
+                <Link className="plant-link" href={`/checkin/${c.id}`} onClick={(e) => e.stopPropagation()}>
+                  Plant a bloom here
+                </Link>
+              </div>
+            </article>
           ))}
         </section>
         <section className="map" aria-label="Map">

@@ -9,7 +9,7 @@ See [docs/Bloom.md](docs/Bloom.md) for the full design.
 | MVP step | Status |
 |---|---|
 | 1. Seed cafes | 17 popular San Jose cafes in `db/seed/san_jose_cafes.csv`; 10 have coordinates, 7 need geocoding (see below) |
-| 2. Check-in flow | API done (`POST /cafes/{id}/checkins`, 50m rule). Browser speed test and mic capture still to do |
+| 2. Check-in flow | Done except photos: location check, Wi-Fi speed test, noise reading, outlets and seats (`web/app/checkin/[id]`) |
 | 3. Photo auto-tagging | Schema ready (`photos.tags`); tagging job not built |
 | 4. Map + list ranked by mode | Done: Next.js + Leaflet app in `web/` |
 | 5. Live status that fades over time | Time-decayed scoring done |
@@ -69,6 +69,8 @@ Coordinates for the first 10 cafes came from public business directories (mostly
 cd api && .venv/bin/pytest -q
 ```
 
+Frontend helper tests: `cd web && npm test`.
+
 The scoring tests always run. The API tests run only when `DATABASE_URL` is set, and they **wipe the tables**, so use a throwaway database.
 
 ## API
@@ -79,3 +81,11 @@ The scoring tests always run. The API tests run only when `DATABASE_URL` is set,
 | `GET /cafes?lat&lng&mode&radius_m&limit` | Nearby cafes ranked by match score |
 | `GET /cafes/{id}?mode=` | One cafe with a per-attribute breakdown |
 | `POST /cafes/{id}/checkins` | Plant a bloom (must be within 50m) |
+| `GET /speedtest/download?bytes=` | Random bytes for the check-in speed test (max 25 MB) |
+| `POST /speedtest/upload` | Accepts up to 10 MB and reports how much arrived |
+
+## How check-in measurements work (`web/lib/measure.ts`)
+
+- **Wi-Fi:** downloads and uploads random data from Bloom's own API, starting small and growing until one transfer takes at least 1.5 seconds. It measures the connection to Bloom's server, so a far-away server will read lower than a local speed test site.
+- **Noise:** listens for 5 seconds with the browser's audio processing turned off and computes the average level. Only the number is kept; no audio is recorded or uploaded, and the microphone is released right away. The conversion to decibels uses a fixed offset (`CALIBRATION_OFFSET_DB`) that varies by phone, so each reading is saved with an anonymous device id for later per-device correction.
+- **Location:** the page shows your distance and only enables submitting within 50m; the API enforces the same rule.
