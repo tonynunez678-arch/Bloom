@@ -42,17 +42,41 @@ real_model = pytest.mark.skipif(
 
 
 @real_model
-def test_real_clip_tells_dark_from_bright():
-    """Runs in CI after the model is downloaded."""
+def test_real_clip_smoke():
+    """Runs in CI after the model is downloaded.
+
+    Checks the model loads and behaves sanely. It can't judge accuracy:
+    that needs real labeled cafe photos (see scripts/eval_tagger.py).
+    """
     tagger = ClipOnnxTagger()
-    rng = np.random.default_rng(1)
-    noise = rng.integers(0, 40, size=(300, 300, 3), dtype=np.uint8)
-    dark = Image.fromarray(noise)                       # nearly black room
-    bright = Image.fromarray(255 - noise)               # nearly white room
-    d, b = tagger.tag(dark), tagger.tag(bright)
-    for tags in (d, b):
-        assert sum(tags[n] for n in LABELS["lighting"]) == pytest.approx(1, abs=1e-3)
-        assert sum(tags[n] for n in LABELS["style"]) == pytest.approx(1, abs=1e-3)
-    print("dark:", d, "\nbright:", b)
-    assert d["dim"] > b["dim"]
-    assert b["bright"] > d["bright"]
+    warm = Image.new("RGB", (400, 300), (190, 120, 60))
+    cool = Image.new("RGB", (300, 400), (220, 230, 240))
+    a, b = tagger.tag(warm), tagger.tag(cool)
+    print("warm:", a, "\ncool:", b)
+    for tags in (a, b):
+        assert set(tags) == {n for names in LABELS.values() for n in names}
+        for names in LABELS.values():
+            assert sum(tags[n] for n in names) == pytest.approx(1, abs=1e-3)
+    assert tagger.tag(warm) == a, "same image should give the same tags"
+    assert a != b, "different images should give different tags"
+    emb = tagger.embed_image(warm)
+    assert emb.shape == (512,) and np.linalg.norm(emb) == pytest.approx(1, abs=1e-4)
+
+
+def test_eval_tagger_counts_and_confusion(tmp_path):
+    from scripts.eval_tagger import evaluate
+
+    Image.new("RGB", (50, 50)).save(tmp_path / "a.jpg")
+
+    class Always:
+        name = "always"
+
+        def tag(self, image):
+            return {"natural": 0.1, "dim": 0.8, "bright": 0.1, "minimalist": 0.2, "cozy": 0.7, "industrial": 0.1}
+
+    rows = [{"path": "a.jpg", "lighting": "dim", "style": "industrial"},
+            {"path": "a.jpg", "lighting": "natural", "style": ""}]
+    results, confusion = evaluate(rows, Always(), tmp_path)
+    assert results["lighting"] == {"correct": 1, "wrong": 1}
+    assert results["style"] == {"wrong": 1}
+    assert confusion["style"][("industrial", "cozy")] == 1

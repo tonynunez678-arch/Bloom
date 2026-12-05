@@ -62,7 +62,7 @@ npm run dev        # http://localhost:3000, forwards /api/* to the API on :8000 
 3. **Tagging** (`api/app/tagging.py`): CLIP ViT-B/32, run through ONNX Runtime (8-bit quantized, no PyTorch). Each label (natural, dim and bright lighting; minimalist, cozy and industrial style) is described by two sentences, and CLIP picks the closest match within each group. Identical photos reuse earlier tags instead of running the model again.
 4. **Scoring:** tags feed the "vibe" attribute for each mode, and cafe cards show the newest photo.
 
-The CI job `clip` downloads the real model and checks it can tell a dark room from a bright one. The other tests use a stand-in tagger.
+The CI job `clip` downloads the real model and checks that it loads and gives valid, repeatable output; the other tests use a stand-in tagger. Neither measures accuracy. To do that, label some real cafe photos and run `python -m scripts.eval_tagger labels.csv`; it prints accuracy and which labels get mixed up.
 
 ## Cafe seed list
 
