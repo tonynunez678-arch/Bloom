@@ -20,8 +20,10 @@ const CafeMap = dynamic(() => import("@/components/CafeMap"), {
 const FALLBACK_CENTER: [number, number] = [37.3352, -121.8811];
 const FALLBACK_NAME = "downtown San Jose";
 const RADIUS_M = 5000;
-// Scores fade as reports age, so refresh the list now and then even without news.
+// Scores fade as reports age, so refresh the list now and then even without news,
+// and more often when live updates aren't available on this connection.
 const REFRESH_MS = 5 * 60 * 1000;
+const REFRESH_WITHOUT_LIVE_MS = 60 * 1000;
 
 const ATTRS_BY_MODE: Record<ModeKey, AttributeName[]> = {
   focus: ["wifi", "quiet", "outlets", "vibe"],
@@ -109,19 +111,20 @@ export default function Home() {
   }, [mode, center?.[0], center?.[1]]);
 
   // Quiet refresh: keep the current list on screen while new scores load.
+  const [liveOk, setLiveOk] = useState(true);
   useEffect(() => {
     if (!center) return;
     const timer = setInterval(() => {
       searchCafes({ lat: center[0], lng: center[1], mode, radiusM: RADIUS_M })
         .then((r) => setCafes(r.results)).catch(() => { /* keep what we have */ });
-    }, REFRESH_MS);
+    }, liveOk ? REFRESH_MS : REFRESH_WITHOUT_LIVE_MS);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, center?.[0], center?.[1]]);
+  }, [mode, center?.[0], center?.[1], liveOk]);
 
   // Live Bloom: when someone checks in at a cafe on screen, refresh just that card.
   const [freshIds, setFreshIds] = useState<Set<number>>(new Set());
-  useLiveCafes(cafes?.map((c) => c.id) ?? [], async ({ cafe_id }) => {
+  const liveNow = useLiveCafes(cafes?.map((c) => c.id) ?? [], async ({ cafe_id }) => {
     const res = await fetch(`/api/cafes/${cafe_id}?mode=${mode}`, { cache: "no-store" });
     if (!res.ok) return;
     const fresh = await res.json();
@@ -131,6 +134,7 @@ export default function Home() {
     setFreshIds((s) => new Set(s).add(cafe_id));
     setTimeout(() => setFreshIds((s) => { const n = new Set(s); n.delete(cafe_id); return n; }), 4000);
   });
+  useEffect(() => { setLiveOk(liveNow); }, [liveNow]);
 
   const select = useCallback((id: number) => {
     setSelectedId(id);

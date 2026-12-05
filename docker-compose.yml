@@ -34,6 +34,11 @@ services:
       PHOTO_DIR: /data/photos
       # Brings an existing database up to date on every start.
       MIGRATIONS_DIR: /migrations
+      # Visitors reach the API through the web server (and, with the tunnel,
+      # through Cloudflare, which adds the visitor's address to
+      # X-Forwarded-For). Use that address for rate limits. It is only
+      # trusted from private-network peers; see api/app/ratelimit.py.
+      TRUSTED_PROXY_HOPS: "1"
     ports: ["8000:8000"]
     volumes:
       - photos:/data/photos
@@ -66,6 +71,19 @@ services:
     ports: ["3000:3000"]
     depends_on:
       - api
+
+  # Optional: a temporary public HTTPS address for trying Bloom on your phone.
+  # Start with:  docker compose --profile tunnel up --build
+  # The address (https://<random>.trycloudflare.com) appears in this
+  # service's log and changes every time it starts. No Cloudflare account
+  # needed. Live updates don't pass through quick tunnels; the app falls
+  # back to refreshing every minute.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://web:3000
+    depends_on:
+      - web
 
 volumes:
   pgdata:

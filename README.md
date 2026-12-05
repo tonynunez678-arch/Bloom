@@ -31,6 +31,29 @@ docker compose exec api python -m scripts.check_overpass            # tests each
 docker compose exec api python -m scripts.check_overpass --reset    # forget past lookups so the next search retries
 ```
 
+## Try it on your phone (free)
+
+Phones only share location and the microphone with HTTPS sites. A free [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) gives your computer's copy of Bloom a temporary public HTTPS address, with no account needed.
+
+In PowerShell, from the Bloom folder:
+
+```powershell
+docker compose --profile tunnel up --build
+```
+
+Then, in a second PowerShell window:
+
+```powershell
+docker compose logs tunnel | Select-String trycloudflare
+```
+
+Open the `https://….trycloudflare.com` address it shows on your phone.
+
+- It works only while your computer is on and that command is running, so keep the computer from going to sleep. Press Ctrl+C to stop.
+- The address changes every time the tunnel starts.
+- Anyone who has the address can use your Bloom, so share it only with people you want testing.
+- Quick tunnels don't pass live updates. The app notices, stops trying after 3 attempts, and refreshes the list every minute instead.
+
 ## Status
 
 | MVP step | Status |
