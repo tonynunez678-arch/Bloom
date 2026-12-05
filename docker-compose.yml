@@ -19,10 +19,30 @@ services:
     build: ./api
     environment:
       DATABASE_URL: postgresql://bloom:bloom@db:5432/bloom
+      PHOTO_DIR: /data/photos
     ports: ["8000:8000"]
+    volumes:
+      - photos:/data/photos
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Tags uploaded photos with CLIP. Downloads the model (~150 MB) on first start.
+  worker:
+    build: ./api
+    command: sh -c "python -m scripts.download_clip && python -m app.worker"
+    environment:
+      DATABASE_URL: postgresql://bloom:bloom@db:5432/bloom
+      PHOTO_DIR: /data/photos
+      CLIP_MODEL_DIR: /models/clip
+    volumes:
+      - photos:/data/photos
+      - clip-model:/models/clip
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   pgdata:
+  photos:
+  clip-model:

@@ -25,6 +25,7 @@ export type CafeResult = {
   distance_m: number;
   score: number;
   in_full_bloom: boolean;
+  photo_url: string | null;
   attributes: Record<AttributeName, Attribute>;
 };
 

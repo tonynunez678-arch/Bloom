@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   MAX_CHECKIN_DISTANCE_M, deviceId, distanceM, getPosition, measureDownload,
-  measureNoise, measureUpload, noiseBand,
+  measureNoise, measureUpload, noiseBand, shrinkPhoto,
 } from "@/lib/measure";
 
 type Cafe = { id: number; name: string; address: string | null; lat: number; lng: number };
@@ -30,7 +30,10 @@ export default function CheckinPage() {
   const [outlets, setOutlets] = useState<Availability | null>(null);
   const [seats, setSeats] = useState<Availability | null>(null);
 
-  const [submit, setSubmit] = useState<Step<null>>({ state: "idle" });
+  const [photo, setPhoto] = useState<{ blob: Blob; preview: string } | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const [submit, setSubmit] = useState<Step<{ photoFailed: string | null }>>({ state: "idle" });
 
   useEffect(() => {
     fetch(`/api/cafes/${id}`)
@@ -41,7 +44,7 @@ export default function CheckinPage() {
 
   const distance = cafe && position.value ? distanceM(position.value, [cafe.lat, cafe.lng]) : null;
   const closeEnough = distance !== null && distance <= MAX_CHECKIN_DISTANCE_M;
-  const hasReport = wifi.state === "done" || noise.state === "done" || outlets !== null || seats !== null;
+  const hasReport = wifi.state === "done" || noise.state === "done" || outlets !== null || seats !== null || photo !== null;
   const busy = wifi.state === "running" || noise.state === "running" || submit.state === "running";
 
   const locate = async () => {
@@ -72,6 +75,33 @@ export default function CheckinPage() {
     }
   };
 
+  const pickPhoto = async (file: File | undefined) => {
+    setPhotoError(null);
+    if (!file) return;
+    try {
+      const blob = await shrinkPhoto(file);
+      if (photo) URL.revokeObjectURL(photo.preview);
+      setPhoto({ blob, preview: URL.createObjectURL(blob) });
+    } catch {
+      setPhotoError("Couldn't read that photo. Try a JPEG or PNG.");
+    }
+  };
+
+  const uploadPhoto = async (checkinId: number): Promise<string | null> => {
+    if (!photo) return null;
+    const form = new FormData();
+    form.append("checkin_id", String(checkinId));
+    form.append("file", photo.blob, "photo.jpg");
+    try {
+      const res = await fetch(`/api/cafes/${id}/photos`, { method: "POST", body: form });
+      if (res.ok) return null;
+      const body = await res.json().catch(() => null);
+      return typeof body?.detail === "string" ? body.detail : `Upload failed (${res.status})`;
+    } catch (e) {
+      return errorText(e);
+    }
+  };
+
   const plant = async () => {
     if (!position.value) return;
     setSubmit({ state: "running" });
@@ -94,7 +124,9 @@ export default function CheckinPage() {
         const body = await res.json().catch(() => null);
         throw new Error(typeof body?.detail === "string" ? body.detail : `Check-in failed (${res.status})`);
       }
-      setSubmit({ state: "done" });
+      const { id: checkinId } = await res.json();
+      // The check-in counts even if the photo doesn't make it.
+      setSubmit({ state: "done", value: { photoFailed: await uploadPhoto(checkinId) } });
     } catch (e) {
       setSubmit({ state: "error", error: errorText(e) });
     }
@@ -109,6 +141,8 @@ export default function CheckinPage() {
         <section className="panel done">
           <h1>Bloom planted</h1>
           <p>Thanks! Your report for <strong>{cafe.name}</strong> is live, and helps the next person find their spot.</p>
+          {photo && !submit.value?.photoFailed && <p className="muted">Your photo is being tagged for lighting and style.</p>}
+          {submit.value?.photoFailed && <p className="error">Your photo didn&apos;t upload: {submit.value.photoFailed}</p>}
           <Link className="primary" href="/">Back to cafes</Link>
         </section>
       </Shell>
@@ -169,6 +203,19 @@ export default function CheckinPage() {
         <h2>4. Outlets and seats</h2>
         <Choice label="Free outlets" value={outlets} onChange={setOutlets} />
         <Choice label="Open seats" value={seats} onChange={setSeats} />
+      </section>
+
+      <section className="panel">
+        <h2>5. Photo <span className="optional">optional</span></h2>
+        <p className="muted">One photo of the space helps others judge the lighting and vibe. Location data is removed.</p>
+        {photo && <img className="photo-preview" src={photo.preview} alt="Your photo" />}
+        <label className="secondary file-button">
+          {photo ? "Choose a different photo" : "Add a photo"}
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+            onChange={(e) => pickPhoto(e.target.files?.[0])} />
+        </label>
+        {photo && <button className="link remove" onClick={() => { URL.revokeObjectURL(photo.preview); setPhoto(null); }}>Remove</button>}
+        {photoError && <p className="error">{photoError}</p>}
       </section>
 
       {submit.error && <p className="error">{submit.error}</p>}

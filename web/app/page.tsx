@@ -90,6 +90,7 @@ export default function Home() {
               onClick={() => setSelectedId(c.id)}
               onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setSelectedId(c.id); }}
             >
+              {c.photo_url && <img className="card-photo" src={`/api${c.photo_url}`} alt={`Inside ${c.name}`} loading="lazy" />}
               <div className="card-top">
                 <span className="card-name">{c.name}</span>
                 {c.in_full_bloom && <span className="bloom-badge">In full bloom</span>}

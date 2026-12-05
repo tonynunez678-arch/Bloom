@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import scoring, speedtest
+from . import photos, scoring, speedtest
 from .db import close_pool, conn
 
 
@@ -17,6 +17,7 @@ async def lifespan(_app):
 
 app = FastAPI(title="Bloom API", version="0.1.0", lifespan=lifespan)
 app.include_router(speedtest.router)
+app.include_router(photos.router)
 
 MAX_CHECKIN_DISTANCE_M = 50
 REPORT_LOOKBACK = timedelta(days=60)
@@ -44,9 +45,9 @@ class CheckinIn(BaseModel):
 def _load_reports(c, cafe_ids: list[int]):
     since = datetime.now(timezone.utc) - REPORT_LOOKBACK
     reports: dict[int, list[scoring.Report]] = {i: [] for i in cafe_ids}
-    photos: dict[int, list[scoring.PhotoTags]] = {i: [] for i in cafe_ids}
+    tag_sets: dict[int, list[scoring.PhotoTags]] = {i: [] for i in cafe_ids}
     if not cafe_ids:
-        return reports, photos
+        return reports, tag_sets
     rows = c.execute(
         """SELECT ch.cafe_id, ch.created_at, ch.wifi_down_mbps, ch.noise_db,
                   ch.outlets::text AS outlets, ch.seats::text AS seats,
@@ -61,8 +62,8 @@ def _load_reports(c, cafe_ids: list[int]):
         "SELECT cafe_id, created_at, tags FROM photos "
         "WHERE cafe_id = ANY(%s) AND tags IS NOT NULL", (cafe_ids,)).fetchall()
     for r in rows:
-        photos[r["cafe_id"]].append(scoring.PhotoTags(r["created_at"], r["tags"]))
-    return reports, photos
+        tag_sets[r["cafe_id"]].append(scoring.PhotoTags(r["created_at"], r["tags"]))
+    return reports, tag_sets
 
 
 def _attrs_json(result: scoring.MatchResult):
@@ -97,19 +98,27 @@ def search_cafes(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, 
     """Cafes within radius_m, ranked by how well they match the mode right now."""
     with conn() as c:
         cafes = c.execute(
-            """SELECT id, name, address,
-                      ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
-                      ST_Distance(location, ST_MakePoint(%(lng)s, %(lat)s)::geography) AS distance_m
-               FROM cafes
-               WHERE ST_DWithin(location, ST_MakePoint(%(lng)s, %(lat)s)::geography, %(r)s)""",
+            """SELECT cf.id, cf.name, cf.address,
+                      ST_Y(cf.location::geometry) AS lat, ST_X(cf.location::geometry) AS lng,
+                      ST_Distance(cf.location, ST_MakePoint(%(lng)s, %(lat)s)::geography) AS distance_m,
+                      ph.url AS photo_key
+               FROM cafes cf
+               LEFT JOIN LATERAL (
+                   -- Newest real upload (uploads always have a hash).
+                   SELECT url FROM photos p
+                   WHERE p.cafe_id = cf.id AND p.sha256 IS NOT NULL
+                   ORDER BY p.created_at DESC LIMIT 1) ph ON true
+               WHERE ST_DWithin(cf.location, ST_MakePoint(%(lng)s, %(lat)s)::geography, %(r)s)""",
             {"lat": lat, "lng": lng, "r": radius_m}).fetchall()
-        reports, photos = _load_reports(c, [x["id"] for x in cafes])
+        reports, tag_sets = _load_reports(c, [x["id"] for x in cafes])
 
     now = datetime.now(timezone.utc)
     results = []
     for cafe in cafes:
-        m = scoring.score(reports[cafe["id"]], photos[cafe["id"]], mode, now)
+        m = scoring.score(reports[cafe["id"]], tag_sets[cafe["id"]], mode, now)
+        key = cafe.pop("photo_key")
         results.append({**cafe, "distance_m": round(cafe["distance_m"]),
+                        "photo_url": photos.photo_url(key) if key else None,
                         "score": m.score, "in_full_bloom": m.in_full_bloom,
                         "attributes": _attrs_json(m)})
     # Best match first; break ties by distance.
@@ -126,8 +135,8 @@ def get_cafe(cafe_id: int, mode: ModeKey = "focus"):
                FROM cafes WHERE id = %s""", (cafe_id,)).fetchone()
         if cafe is None:
             raise HTTPException(404, "Cafe not found")
-        reports, photos = _load_reports(c, [cafe_id])
-    m = scoring.score(reports[cafe_id], photos[cafe_id], mode)
+        reports, tag_sets = _load_reports(c, [cafe_id])
+    m = scoring.score(reports[cafe_id], tag_sets[cafe_id], mode)
     return {**cafe, "mode": mode, "score": m.score, "in_full_bloom": m.in_full_bloom,
             "attributes": _attrs_json(m), "report_count": len(reports[cafe_id])}
 

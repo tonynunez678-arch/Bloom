@@ -7,3 +7,10 @@ pydantic==2.10.4
 # dev
 pytest==8.3.4
 httpx==0.28.1
+
+# photos and tagging
+python-multipart==0.0.20
+pillow==11.3.0
+numpy==2.3.3
+onnxruntime==1.22.1
+tokenizers==0.21.4

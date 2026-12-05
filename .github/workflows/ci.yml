@@ -27,6 +27,25 @@ jobs:
       - run: pip install -r requirements.txt
       - run: pytest -q
 
+  clip:
+    # Runs the real CLIP model, which the other jobs replace with a stand-in.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: api/models/clip
+          key: clip-vit-b32-onnx-quantized-v1
+      - run: pip install -r requirements.txt
+      - run: python -m scripts.download_clip
+      - run: REQUIRE_CLIP=1 pytest -q -s tests/test_tagging.py
+
   web:
     runs-on: ubuntu-latest
     defaults:

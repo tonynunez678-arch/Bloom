@@ -156,3 +156,24 @@ export function getPosition(): Promise<[number, number]> {
     );
   });
 }
+
+/**
+ * Shrink a photo in the browser before upload: faster on cafe Wi-Fi, and
+ * drawing it onto a canvas drops all metadata (including GPS). The server
+ * cleans it again anyway.
+ */
+export async function shrinkPhoto(file: File, maxSide = 1600): Promise<Blob> {
+  // imageOrientation "from-image" applies the camera's rotation before we lose the metadata.
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't read that photo."))), "image/jpeg", 0.85));
+  } finally {
+    bitmap.close();
+  }
+}

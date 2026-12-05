@@ -9,8 +9,8 @@ See [docs/Bloom.md](docs/Bloom.md) for the full design.
 | MVP step | Status |
 |---|---|
 | 1. Seed cafes | 17 popular San Jose cafes in `db/seed/san_jose_cafes.csv`; 10 have coordinates, 7 need geocoding (see below) |
-| 2. Check-in flow | Done except photos: location check, Wi-Fi speed test, noise reading, outlets and seats (`web/app/checkin/[id]`) |
-| 3. Photo auto-tagging | Schema ready (`photos.tags`); tagging job not built |
+| 2. Check-in flow | Done: location check, Wi-Fi speed test, noise reading, outlets and seats, one photo (`web/app/checkin/[id]`) |
+| 3. Photo auto-tagging | Done: CLIP (ONNX) tagging worker for lighting and style (`api/app/worker.py`) |
 | 4. Map + list ranked by mode | Done: Next.js + Leaflet app in `web/` |
 | 5. Live status that fades over time | Time-decayed scoring done |
 
@@ -36,9 +36,13 @@ Without Docker (needs Postgres 16 + PostGIS):
 cd api
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 export DATABASE_URL=postgresql://bloom:bloom@localhost:5432/bloom
-psql "$DATABASE_URL" -f ../db/migrations/001_init.sql -f ../db/seed/cafes.sql
+for f in ../db/migrations/*.sql; do psql "$DATABASE_URL" -f "$f"; done
+psql "$DATABASE_URL" -f ../db/seed/cafes.sql
 .venv/bin/python -m scripts.demo_checkins   # optional: FAKE check-ins for development
 .venv/bin/uvicorn app.main:app --reload
+# in another terminal, to tag photos:
+.venv/bin/python -m scripts.download_clip   # once, ~150 MB from huggingface.co
+.venv/bin/python -m app.worker
 ```
 
 Then try `http://localhost:8000/cafes?lat=37.3352&lng=-121.8811&mode=focus&radius_m=3000` (near SJSU), or the interactive docs at `/docs`.
@@ -50,6 +54,15 @@ cd web
 npm install
 npm run dev        # http://localhost:3000, forwards /api/* to the API on :8000 (override with BLOOM_API_URL)
 ```
+
+## Photos and tagging
+
+1. **Upload** (`POST /cafes/{id}/photos`): a photo must belong to a check-in at the same cafe from the last hour, which also puts it under the 50m rule. Each check-in can have up to 3 photos. The browser shrinks the photo first; the server then re-encodes it as a JPEG of at most 1600px and drops all metadata, including GPS. Files are stored on local disk (`PHOTO_DIR`) behind a small storage class that a cloud bucket can replace.
+2. **Queue:** new photos wait in Postgres with no tags. The worker claims them with `FOR UPDATE SKIP LOCKED`, so several workers can run safely. Failed photos are retried up to 3 times, and the error is saved.
+3. **Tagging** (`api/app/tagging.py`): CLIP ViT-B/32, run through ONNX Runtime (8-bit quantized, no PyTorch). Each label (natural, dim and bright lighting; minimalist, cozy and industrial style) is described by two sentences, and CLIP picks the closest match within each group. Identical photos reuse earlier tags instead of running the model again.
+4. **Scoring:** tags feed the "vibe" attribute for each mode, and cafe cards show the newest photo.
+
+The CI job `clip` downloads the real model and checks it can tell a dark room from a bright one. The other tests use a stand-in tagger.
 
 ## Cafe seed list
 

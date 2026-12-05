@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.db import conn  # noqa: E402
 from app.main import app  # noqa: E402
+from conftest import apply_migrations  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 client = TestClient(app)
@@ -27,7 +28,7 @@ FAR = (40.7063, -74.0000)
 @pytest.fixture(autouse=True)
 def fresh_db():
     with conn() as c:
-        c.execute((ROOT / "db/migrations/001_init.sql").read_text())
+        apply_migrations(c)
         c.execute("TRUNCATE photos, checkins, cafes, users RESTART IDENTITY CASCADE")
         c.execute("INSERT INTO cafes (name, location) VALUES "
                   "('Quiet Corner', ST_MakePoint(%s, %s)::geography), "
