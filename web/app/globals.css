@@ -184,6 +184,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
 }
 .save-btn {
+  text-decoration: none; display: inline-block;
   border: 1px solid var(--line); background: var(--paper); color: var(--coffee);
   border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; margin-left: 8px;
 }
@@ -196,3 +197,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .garden-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .garden-item .muted { margin: 2px 0 0; }
 .garden-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+
+/* --- Live Bloom --------------------------------------------------------- */
+@keyframes bloom-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(95, 125, 90, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(95, 125, 90, 0); }
+}
+.card.fresh { border-color: var(--sage); animation: bloom-pulse 1.2s ease-out 2; }
+.fresh-badge {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  background: var(--sage); color: #fff; border-radius: 999px; padding: 2px 8px;
+}
+@media (prefers-reduced-motion: reduce) { .card.fresh { animation: none; } }

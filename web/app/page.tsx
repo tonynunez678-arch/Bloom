@@ -8,6 +8,7 @@ import {
   type AttributeName, type CafeResult, type Discovery, type ModeKey, type TextSearch,
 } from "@/lib/api";
 import { fetchMe, gardenIds, setSaved, type Me } from "@/lib/auth";
+import { useLiveCafes } from "@/lib/live";
 
 // Leaflet touches `window`, so the map only renders in the browser.
 const CafeMap = dynamic(() => import("@/components/CafeMap"), {
@@ -19,6 +20,8 @@ const CafeMap = dynamic(() => import("@/components/CafeMap"), {
 const FALLBACK_CENTER: [number, number] = [37.3352, -121.8811];
 const FALLBACK_NAME = "downtown San Jose";
 const RADIUS_M = 5000;
+// Scores fade as reports age, so refresh the list now and then even without news.
+const REFRESH_MS = 5 * 60 * 1000;
 
 const ATTRS_BY_MODE: Record<ModeKey, AttributeName[]> = {
   focus: ["wifi", "quiet", "outlets", "vibe"],
@@ -104,6 +107,30 @@ export default function Home() {
     // center is derived from area; depend on its coordinates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, center?.[0], center?.[1]]);
+
+  // Quiet refresh: keep the current list on screen while new scores load.
+  useEffect(() => {
+    if (!center) return;
+    const timer = setInterval(() => {
+      searchCafes({ lat: center[0], lng: center[1], mode, radiusM: RADIUS_M })
+        .then((r) => setCafes(r.results)).catch(() => { /* keep what we have */ });
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, center?.[0], center?.[1]]);
+
+  // Live Bloom: when someone checks in at a cafe on screen, refresh just that card.
+  const [freshIds, setFreshIds] = useState<Set<number>>(new Set());
+  useLiveCafes(cafes?.map((c) => c.id) ?? [], async ({ cafe_id }) => {
+    const res = await fetch(`/api/cafes/${cafe_id}?mode=${mode}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const fresh = await res.json();
+    setCafes((list) => list?.map((c) => c.id === cafe_id
+      ? { ...c, score: fresh.score, in_full_bloom: fresh.in_full_bloom, attributes: fresh.attributes, photo_url: fresh.photo_url }
+      : c) ?? null);
+    setFreshIds((s) => new Set(s).add(cafe_id));
+    setTimeout(() => setFreshIds((s) => { const n = new Set(s); n.delete(cafe_id); return n; }), 4000);
+  });
 
   const select = useCallback((id: number) => {
     setSelectedId(id);
@@ -257,7 +284,7 @@ export default function Home() {
               <article
                 key={c.id}
                 ref={(el) => { if (el) cardRefs.current.set(c.id, el); else cardRefs.current.delete(c.id); }}
-                className="card"
+                className={freshIds.has(c.id) ? "card fresh" : "card"}
                 aria-current={c.id === selectedId}
                 tabIndex={0}
                 onClick={() => setSelectedId(c.id)}
@@ -266,6 +293,7 @@ export default function Home() {
                 {c.photo_url && <img className="card-photo" src={`/api${c.photo_url}`} alt={`Inside ${c.name}`} loading="lazy" />}
                 <div className="card-top">
                   <span className="card-name">{c.name}</span>
+                  {freshIds.has(c.id) && <span className="fresh-badge" role="status">Just updated</span>}
                   {c.in_full_bloom && <span className="bloom-badge">In full bloom</span>}
                   {/* With no reports the score is just the neutral default, so don't show it. */}
                   <span className="card-score">{noReports ? "–" : Math.round(c.score)}</span>

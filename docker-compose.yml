@@ -18,6 +18,7 @@ services:
       - ./db/migrations/005_discovery_errors.sql:/docker-entrypoint-initdb.d/005_discovery_errors.sql:ro
       - ./db/migrations/006_place_search.sql:/docker-entrypoint-initdb.d/006_place_search.sql:ro
       - ./db/migrations/007_accounts_garden.sql:/docker-entrypoint-initdb.d/007_accounts_garden.sql:ro
+      - ./db/migrations/008_live_updates.sql:/docker-entrypoint-initdb.d/008_live_updates.sql:ro
       - ./db/seed/cafes.sql:/docker-entrypoint-initdb.d/900_seed_cafes.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bloom"]

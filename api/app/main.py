@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -6,7 +8,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from . import auth, discovery, garden, migrate, photos, places, ratelimit, reputation, scoring, speedtest
+from . import auth, discovery, garden, live, migrate, photos, places, ratelimit, reputation, scoring, speedtest
 from .ratelimit import limiter
 from .db import close_pool, conn
 
@@ -15,7 +17,14 @@ from .db import close_pool, conn
 async def lifespan(_app):
     if os.environ.get("AUTO_MIGRATE", "on").lower() not in ("0", "off", "false"):
         migrate.apply_all()
+    stop = asyncio.Event()
+    listener = asyncio.create_task(live.listen_forever(stop)) if live.enabled() else None
     yield
+    stop.set()
+    if listener:
+        listener.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await listener
     close_pool()
 
 
@@ -24,6 +33,7 @@ app.include_router(speedtest.router)
 app.include_router(photos.router)
 app.include_router(auth.router)
 app.include_router(garden.router)
+app.include_router(live.router)
 
 MAX_CHECKIN_DISTANCE_M = 50
 REPORT_LOOKBACK = timedelta(days=60)
@@ -173,14 +183,17 @@ def search(q: str = Query(min_length=2, max_length=100),
 def get_cafe(cafe_id: int, mode: ModeKey = "focus"):
     with conn() as c:
         cafe = c.execute(
-            """SELECT id, name, address,
-                      ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
+            """SELECT id, name, address, source,
+                      ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
+                      (SELECT url FROM photos p WHERE p.cafe_id = cafes.id AND p.sha256 IS NOT NULL
+                       ORDER BY p.created_at DESC LIMIT 1) AS photo_key
                FROM cafes WHERE id = %s""", (cafe_id,)).fetchone()
         if cafe is None:
             raise HTTPException(404, "Cafe not found")
         reports, tag_sets = _load_reports(c, [cafe_id])
     m = scoring.score(reports[cafe_id], tag_sets[cafe_id], mode)
-    return {**cafe, "mode": mode, "score": m.score, "in_full_bloom": m.in_full_bloom,
+    key = cafe.pop("photo_key")
+    return {**cafe, "photo_url": photos.photo_url(key) if key else None, "mode": mode, "score": m.score, "in_full_bloom": m.in_full_bloom,
             "attributes": _attrs_json(m), "report_count": len(reports[cafe_id])}
 
 

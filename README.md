@@ -113,6 +113,15 @@ The public Overpass server is shared and rate-limited, which is fine for develop
 - **Your garden** (`/garden`, `api/app/garden.py`): save cafes from their card, and see them with your stats.
 - **Reputation** (`api/app/reputation.py`): each signed-in user's reports are compared with other people's at the same cafe around the same time (noise within an hour, Wi-Fi within 3 days, seats within 30 minutes, outlets within 30 days). Each agreeing report adds 0.05 and each far-off one subtracts 0.25, starting at 1.0 and kept between 0.2 and 2.0. A report is only judged when at least two others exist. The worker recomputes everyone every 10 minutes (`python -m app.reputation` does it once). Scoring multiplies each report's weight by its author's reputation.
 
+## Live Bloom: updates as they happen (`api/app/live.py`)
+
+When someone checks in, or a photo is added or finishes tagging, everyone looking at that cafe sees its card update within a moment, marked "Just updated", with no reload.
+
+- Database triggers (`db/migrations/008_live_updates.sql`) send a Postgres `NOTIFY` on the `cafe_updates` channel.
+- Each API process keeps one connection listening and passes events to the browsers watching that cafe over Server-Sent Events (`GET /live?cafes=1,2,3`). Because it goes through Postgres, it works with any number of API processes.
+- A keep-alive line every 15 seconds stops proxies from closing idle streams, and browsers reconnect on their own if a stream drops. `LIVE_UPDATES=off` turns it off.
+- Scores also fade as reports age, so the list quietly refreshes every 5 minutes.
+
 ## Rate limits (`api/app/ratelimit.py`)
 
 Counters live in Postgres (`rate_limits` table), so every API process shares them. Each limit is per visitor, in fixed time windows:
