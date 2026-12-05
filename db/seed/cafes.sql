@@ -1,5 +1,5 @@
 -- Generated from san_jose_cafes.csv by api/scripts/cafes_csv.py. Do not edit by hand.
--- 17 cafes with coordinates; 0 waiting for geocoding.
+-- 16 cafes with coordinates; 0 waiting for geocoding.
 INSERT INTO cafes (name, address, location) VALUES
   ('Philz Coffee', '118 Paseo de San Antonio Walk, San Jose, CA 95112', ST_MakePoint(-121.885099, 37.333597)::geography),
   ('Nirvana Soul', '315 S 1st St, San Jose, CA 95113', ST_MakePoint(-121.887134, 37.331119)::geography),
@@ -14,7 +14,6 @@ INSERT INTO cafes (name, address, location) VALUES
   ('Voltaire Coffee Roasters', '360 S Market St Ste 80, San Jose, CA 95113', ST_MakePoint(-121.8868481, 37.3298891)::geography),
   ('Coffee & Water Lab', '603 Saratoga Ave Ste 40, San Jose, CA 95129', ST_MakePoint(-121.97651, 37.31562)::geography),
   ('Bijan Bakery & Cafe', '170 S Market St Ste 110, San Jose, CA 95113', ST_MakePoint(-121.8888055, 37.3324742)::geography),
-  ('Hannah Coffee & Sweets', '754 The Alameda Ste 80, San Jose, CA 95126', ST_MakePoint(-121.9055109, 37.3316068)::geography),
   ('Philz Coffee (Willow Glen)', '1115 Lincoln Ave, San Jose, CA 95125', ST_MakePoint(-121.9010769, 37.3079969)::geography),
   ('Peet''s Coffee (Willow Glen)', '1140 Lincoln Ave Ste C, San Jose, CA 95125', ST_MakePoint(-121.9001182, 37.3074504)::geography),
   ('Qishr Coffee House', '90 Skyport Dr Ste 140, San Jose, CA 95110', ST_MakePoint(-121.916097, 37.3653157)::geography);

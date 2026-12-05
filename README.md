@@ -8,7 +8,7 @@ See [docs/Bloom.md](docs/Bloom.md) for the full design.
 
 | MVP step | Status |
 |---|---|
-| 1. Seed cafes | 17 popular San Jose cafes with coordinates in `db/seed/san_jose_cafes.csv` |
+| 1. Seed cafes | 16 popular San Jose cafes with coordinates in `db/seed/san_jose_cafes.csv` |
 | 2. Check-in flow | Done: location check, Wi-Fi speed test, noise reading, outlets and seats, one photo (`web/app/checkin/[id]`) |
 | 3. Photo auto-tagging | Done: CLIP (ONNX) tagging worker for lighting and style (`api/app/worker.py`) |
 | 4. Map + list ranked by mode | Done: Next.js + Leaflet app in `web/` |
@@ -74,7 +74,7 @@ python -m scripts.cafes_csv geocode ../db/seed/san_jose_cafes.csv          # fil
 python -m scripts.cafes_csv build ../db/seed/san_jose_cafes.csv ../db/seed/cafes.sql
 ```
 
-All coordinates came from public business listings (the source is noted per cafe), using two agreeing sources where possible. Hannah Coffee & Sweets is the least certain and may have closed. Geocoded ones are marked `nominatim (unverified)`. Check pins on a map before relying on them, since check-ins are only accepted within 50m.
+All coordinates came from public business listings (the source is noted per cafe), using two agreeing sources where possible. Geocoded ones are marked `nominatim (unverified)`. Check pins on a map before relying on them, since check-ins are only accepted within 50m.
 
 ## Tests
 
