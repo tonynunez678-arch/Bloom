@@ -72,4 +72,9 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    from app.db import close_pool
+    try:
+        code = main(sys.argv[1:])
+    finally:
+        close_pool()  # otherwise the pool's threads print warnings on exit
+    sys.exit(code)
