@@ -328,7 +328,7 @@ export default function Home() {
           })}
           {cafes !== null && (
             <footer className="list-footer">
-              <p>Missing a cafe? <Link href="/add">Add it</Link></p>
+              <p>Missing a cafe? <Link href="/add">Add it</Link> · <Link href="/growth">Growth Rings</Link></p>
               <p className="attribution">
                 Cafe and place data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
               </p>

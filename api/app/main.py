@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import os
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -8,7 +9,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from . import auth, discovery, garden, live, migrate, photos, places, ratelimit, reputation, scoring, speedtest
+from . import auth, discovery, garden, live, metrics, migrate, photos, places, ratelimit, reputation, scoring, speedtest
 from .ratelimit import limiter
 from .db import close_pool, conn
 
@@ -34,6 +35,7 @@ app.include_router(photos.router)
 app.include_router(auth.router)
 app.include_router(garden.router)
 app.include_router(live.router)
+app.include_router(metrics.router)
 
 MAX_CHECKIN_DISTANCE_M = 50
 REPORT_LOOKBACK = timedelta(days=60)
@@ -123,6 +125,7 @@ def search_cafes(request: Request, lat: float = Query(ge=-90, le=90), lng: float
     Cafes in areas Bloom hasn't looked at recently are first fetched from
     OpenStreetMap. If that fails, the search still returns known cafes.
     """
+    started = time.perf_counter()
     found = discovery.discover(lat, lng, radius_m, allow=lambda: ratelimit.allow_discovery(request))
     with conn() as c:
         cafes = c.execute(
@@ -151,6 +154,7 @@ def search_cafes(request: Request, lat: float = Query(ge=-90, le=90), lng: float
                         "attributes": _attrs_json(m)})
     # Best match first; break ties by distance.
     results.sort(key=lambda r: (-r["score"], r["distance_m"]))
+    metrics.record("search", (time.perf_counter() - started) * 1000, found.status)
     return {"mode": mode, "results": results[:limit],
             "discovery": {"status": found.status, "added": found.added}}
 

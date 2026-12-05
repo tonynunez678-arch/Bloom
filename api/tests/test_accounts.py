@@ -44,7 +44,7 @@ def db():
     from conftest import apply_migrations
     with conn() as c:
         apply_migrations(c)
-        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache "
+        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache, request_timings "
                   "RESTART IDENTITY CASCADE")
         c.execute("INSERT INTO cafes (name, location) VALUES ('Philz', ST_MakePoint(%s, %s)::geography)",
                   (CAFE[1], CAFE[0]))

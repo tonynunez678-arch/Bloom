@@ -122,6 +122,18 @@ When someone checks in, or a photo is added or finishes tagging, everyone lookin
 - A keep-alive line every 15 seconds stops proxies from closing idle streams, and browsers reconnect on their own if a stream drops. `LIVE_UPDATES=off` turns it off.
 - Scores also fade as reports age, so the list quietly refreshes every 5 minutes.
 
+## Growth Rings: metrics (`/growth`, `api/app/metrics.py`)
+
+The design doc's metrics, on a public page that shows totals only (`GET /metrics/summary`):
+
+- **Check-ins and active people per week** for the last 8 weeks (anonymous people counted by device).
+- **Freshness:** the median age of each cafe's newest report, and the share of cafes reported on in the last 24 hours.
+- **Search speed** over the last 7 days, median and slowest 5%, split into known areas and new areas that had to ask OpenStreetMap. Each search records one timing sample (about 0.3 ms), and samples are kept 30 days. `METRICS=off` turns recording off.
+- **Photos:** tagged, waiting and failed, plus the typical wait from upload to tags.
+- **Coverage:** cafes by source, how many have any report, and the number of accounts.
+
+Photo-tagging accuracy needs hand-labeled photos, so it's measured separately with `scripts/eval_tagger.py`.
+
 ## Rate limits (`api/app/ratelimit.py`)
 
 Counters live in Postgres (`rate_limits` table), so every API process shares them. Each limit is per visitor, in fixed time windows:

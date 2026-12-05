@@ -46,7 +46,7 @@ def db(monkeypatch):
     monkeypatch.setattr(ratelimit, "ENABLED", True)
     with conn() as c:
         apply_migrations(c)
-        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache, request_timings RESTART IDENTITY CASCADE")
     return conn
 
 

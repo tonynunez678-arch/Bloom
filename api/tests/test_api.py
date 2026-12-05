@@ -29,7 +29,7 @@ FAR = (40.7063, -74.0000)
 def fresh_db():
     with conn() as c:
         apply_migrations(c)
-        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache, request_timings RESTART IDENTITY CASCADE")
         c.execute("INSERT INTO cafes (name, location) VALUES "
                   "('Quiet Corner', ST_MakePoint(%s, %s)::geography), "
                   "('Loud Lounge', ST_MakePoint(%s, %s)::geography)",

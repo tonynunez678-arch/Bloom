@@ -107,8 +107,10 @@ def main(argv: list[str]) -> int:
             if time.monotonic() >= next_reputation:
                 try:
                     reputation.recompute_all()
+                    from . import metrics
+                    metrics.prune()
                 except Exception:
-                    log.exception("reputation update failed")
+                    log.exception("periodic upkeep failed")
                 next_reputation = time.monotonic() + REPUTATION_EVERY_S
             if run_once(tagger) == 0:
                 time.sleep(IDLE_SLEEP_S)

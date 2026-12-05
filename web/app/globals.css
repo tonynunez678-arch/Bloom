@@ -209,3 +209,28 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   background: var(--sage); color: #fff; border-radius: 999px; padding: 2px 8px;
 }
 @media (prefers-reduced-motion: reduce) { .card.fresh { animation: none; } }
+
+/* --- Growth Rings -------------------------------------------------------- */
+.checkin.growth { max-width: 760px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.chart { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.chart figcaption { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.chart-plot { position: relative; }
+.chart-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-plot rect:focus { outline: none; }
+.chart-plot rect:focus-visible { outline: 2px solid var(--coffee); }
+.chart-tip {
+  position: absolute; top: 0; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
+  background: var(--ink); color: #fff; font-size: 12px; padding: 5px 8px; border-radius: 8px;
+}
+.chart-tip span { display: block; opacity: 0.75; font-size: 11px; }
+.chart-table { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.chart-table summary { cursor: pointer; }
+.chart-table table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+.chart-table th, .chart-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.growth-title { font-size: 16px; margin: 20px 0 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.tile { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.tile-label { display: block; font-size: 12px; color: var(--muted); }
+.tile-value { display: block; font-size: 24px; font-weight: 600; color: var(--ink); margin: 2px 0; font-variant-numeric: tabular-nums; }
+.tile-note { display: block; font-size: 12px; color: var(--muted); }
