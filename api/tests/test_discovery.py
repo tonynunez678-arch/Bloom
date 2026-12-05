@@ -51,6 +51,40 @@ def test_parse_overpass():
     assert cafes["Brand New Boba"].address is None
 
 
+def test_busy_server_remark_is_a_failure_not_an_empty_area():
+    busy = {"elements": [], "remark": "runtime error: Query timed out in \"query\" at line 1 after 25 seconds."}
+    with pytest.raises(discovery.OverpassError, match="timed out"):
+        parse_overpass(busy)
+    with pytest.raises(discovery.OverpassError):
+        parse_overpass({"remark": "something odd"})  # no elements at all
+    # A harmless remark with results is fine.
+    assert parse_overpass({**SAMPLE, "remark": "note: data is a few minutes old"})
+
+
+def test_fetch_falls_back_to_the_next_server(monkeypatch):
+    tried = []
+
+    def fake_fetch_from(url, bbox, timeout):
+        tried.append(url)
+        if len(tried) == 1:
+            raise discovery.OverpassError("HTTP 429 Too Many Requests")
+        return parse_overpass(SAMPLE)
+
+    monkeypatch.setattr(discovery, "fetch_from", fake_fetch_from)
+    monkeypatch.setattr(discovery, "OVERPASS_URLS", ["https://a.example/api", "https://b.example/api"])
+    assert len(discovery.fetch_overpass((37.3, -121.9, 37.4, -121.8))) == 4
+    assert tried == ["https://a.example/api", "https://b.example/api"]
+
+
+def test_fetch_reports_every_server_error(monkeypatch):
+    def always_fail(url, bbox, timeout):
+        raise discovery.OverpassError(f"down ({url})")
+    monkeypatch.setattr(discovery, "fetch_from", always_fail)
+    monkeypatch.setattr(discovery, "OVERPASS_URLS", ["https://a.example/api", "https://b.example/api"])
+    with pytest.raises(discovery.OverpassError, match="a.example.*b.example"):
+        discovery.fetch_overpass((37.3, -121.9, 37.4, -121.8))
+
+
 def test_format_address_partial():
     assert format_address({"addr:street": "Lincoln Ave", "addr:city": "San Jose"}) == "Lincoln Ave, San Jose"
     assert format_address({}) is None
@@ -84,7 +118,7 @@ def db():
     from conftest import apply_migrations
     with conn() as c:
         apply_migrations(c)
-        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache RESTART IDENTITY CASCADE")
         # Two hand-picked cafes as in the San Jose seed.
         c.execute("""INSERT INTO cafes (name, address, location) VALUES
             ('Philz Coffee', '118 Paseo de San Antonio Walk', ST_MakePoint(-121.885099, 37.333597)::geography),
@@ -135,12 +169,17 @@ def test_failed_fetch_is_retried_next_time(db, monkeypatch):
         raise TimeoutError("overpass is slow today")
     monkeypatch.setattr(discovery, "fetch_cafes", boom)
     assert discovery.discover(*SJSU, 2000).status == "failed"
+    with db() as c:
+        assert "slow today" in c.execute("SELECT max(last_error) AS e FROM discovered_cells").fetchone()["e"]
     monkeypatch.setattr(discovery, "fetch_cafes", lambda bbox: parse_overpass(SAMPLE))
-    # Backing off: searches right after a failure don't wait on Overpass again.
-    assert discovery.discover(*SJSU, 2000).status == "cached"
+    # Backing off: searches right after a failure don't wait on Overpass again,
+    # but still report the failure instead of looking like a normal result.
+    assert discovery.discover(*SJSU, 2000).status == "failed"
     with db() as c:
         c.execute("UPDATE discovered_cells SET fetched_at = fetched_at - interval '11 minutes'")
     assert discovery.discover(*SJSU, 2000).status == "fetched"
+    with db() as c:
+        assert c.execute("SELECT count(*) AS n FROM discovered_cells WHERE last_error IS NOT NULL").fetchone()["n"] == 0
 
 
 @needs_db

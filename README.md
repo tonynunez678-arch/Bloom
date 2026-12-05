@@ -22,7 +22,14 @@ To see ranked results before anyone has checked in, add FAKE demo check-ins (dev
 docker compose exec api python -m scripts.demo_checkins
 ```
 
-To start over with a fresh database (for example after the cafe list changes or a new migration is added): `docker compose down -v`, then `docker compose up --build`. This deletes all check-ins and photos.
+To update, pull the latest code and run `docker compose up --build` again. The API applies any new database changes when it starts, so your data is kept. To start over with an empty database instead: `docker compose down -v`, then `docker compose up --build` (this deletes all check-ins and photos).
+
+If no new cafes appear near you, check whether Bloom can reach OpenStreetMap:
+
+```bash
+docker compose exec api python -m scripts.check_overpass            # tests each server, shows failed lookups
+docker compose exec api python -m scripts.check_overpass --reset    # forget past lookups so the next search retries
+```
 
 ## Status
 
@@ -75,13 +82,23 @@ npm install
 npm run dev        # http://localhost:3000, forwards /api/* to the API on :8000 (override with BLOOM_API_URL)
 ```
 
+## Opening on your location, and search
+
+The app asks for your location when it opens and shows cafes within 5 km. If location is off or unavailable, it shows downtown San Jose and says why. **Near me** re-centers on you.
+
+The search box does two things:
+- **Typing** filters the cafes in the list by name, instantly.
+- **Search / Enter** (`GET /search`) finds cafes by name anywhere Bloom knows, nearest first, plus places (cities, neighborhoods, addresses) from [Nominatim](https://nominatim.org), OpenStreetMap's geocoder. Picking a place moves the map there and loads its cafes.
+
+Nominatim's public server allows at most one request per second, asks clients to cache, and forbids search-as-you-type, so place lookups only run on Enter, are cached for 30 days (`place_search_cache`), and wait their turn for a free second across all visitors. Set `NOMINATIM_URL` to use another server.
+
 ## Finding cafes anywhere (`api/app/discovery.py`)
 
 Bloom starts with 16 hand-picked San Jose cafes, and finds the rest from [OpenStreetMap](https://www.openstreetmap.org):
 
 1. The map is split into grid squares of about 2 km. When someone searches (up to a 5 km radius), any square that hasn't been checked in the last 30 days is fetched from the Overpass API in one query.
 2. New cafes are saved with their OpenStreetMap ID, so they're never added twice. A hand-picked cafe within 80m with a matching name is linked to its OpenStreetMap entry instead of duplicated.
-3. Squares are claimed before fetching, so two searches at once don't both query Overpass. If Overpass is slow or down (12-second limit), the search returns the cafes Bloom already knows and the area is retried 10 minutes later.
+3. Squares are claimed before fetching, so two searches at once don't both query Overpass. Bloom tries three public Overpass servers in turn (`OVERPASS_URL` overrides the list). A busy server often answers "OK" with an error note and no cafes; Bloom treats that as a failure, not as an area with no cafes. If every server fails, the search returns the cafes Bloom already knows, says so, and retries the area 10 minutes later.
 4. Cafes nobody has reported on show "No reports yet" instead of a score.
 5. **Add a missing cafe** (`POST /cafes`, page `/add`): a user standing in a cafe OpenStreetMap doesn't have can add it at their current location. A cafe with a matching name within 50m is rejected as a duplicate.
 

@@ -50,6 +50,7 @@ CHECKIN = Limit("checkin", 10, 3600)
 PHOTO = Limit("photo", 20, 3600)
 ADD_CAFE = Limit("add_cafe", 5, 3600)
 SEARCH = Limit("search", 120, 600)
+TEXT_SEARCH = Limit("text_search", 30, 600)   # the search box (may query Nominatim)
 # OpenStreetMap lookups. Going over these skips discovery; search still works.
 DISCOVERY_PER_VISITOR = Limit("discovery", 30, 3600)
 DISCOVERY_GLOBAL = Limit("discovery_all", 300, 3600)

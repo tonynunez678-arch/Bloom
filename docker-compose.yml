@@ -15,6 +15,8 @@ services:
       - ./db/migrations/002_photo_tagging.sql:/docker-entrypoint-initdb.d/002_photo_tagging.sql:ro
       - ./db/migrations/003_osm_discovery.sql:/docker-entrypoint-initdb.d/003_osm_discovery.sql:ro
       - ./db/migrations/004_rate_limits.sql:/docker-entrypoint-initdb.d/004_rate_limits.sql:ro
+      - ./db/migrations/005_discovery_errors.sql:/docker-entrypoint-initdb.d/005_discovery_errors.sql:ro
+      - ./db/migrations/006_place_search.sql:/docker-entrypoint-initdb.d/006_place_search.sql:ro
       - ./db/seed/cafes.sql:/docker-entrypoint-initdb.d/900_seed_cafes.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bloom"]
@@ -26,9 +28,12 @@ services:
     environment:
       DATABASE_URL: postgresql://bloom:bloom@db:5432/bloom
       PHOTO_DIR: /data/photos
+      # Brings an existing database up to date on every start.
+      MIGRATIONS_DIR: /migrations
     ports: ["8000:8000"]
     volumes:
       - photos:/data/photos
+      - ./db/migrations:/migrations:ro
     depends_on:
       db:
         condition: service_healthy

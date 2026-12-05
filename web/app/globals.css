@@ -142,3 +142,38 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; font-weight: 400;
   border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
 }
+
+/* --- Search ------------------------------------------------------------- */
+.search { position: relative; display: flex; gap: 6px; flex: 1 1 260px; max-width: 460px; margin-left: auto; }
+.search input {
+  flex: 1; min-width: 0; padding: 8px 14px; font: inherit; font-size: 14px; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 999px; background: var(--paper);
+}
+.search input:focus { outline: 2px solid var(--sage); outline-offset: 1px; }
+.search > button {
+  border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+  background: var(--coffee); color: var(--cream);
+}
+.header .locate { margin-left: 0; }
+.search-results {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1000;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(43, 33, 24, 0.15); padding: 6px; max-height: 60vh; overflow-y: auto;
+}
+.search-group { margin: 6px 8px 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+.search-item {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 8px 10px; border-radius: 10px; color: var(--ink);
+}
+.search-item:hover, .search-item:focus { background: var(--cream); outline: none; }
+.search-item span { display: block; font-weight: 600; font-size: 14px; }
+.search-item small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.search-note, .search-results .error { margin: 8px 10px; font-size: 13px; color: var(--muted); }
+.search-results .error { color: #9b2c2c; }
+.list-heading { font-size: 17px; margin: 2px 4px 8px; color: var(--coffee-dark); }
+.map-wait { display: grid; place-items: center; height: 100%; }
+
+@media (max-width: 760px) {
+  .search { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
+  .header .locate { margin-left: auto; }
+}

@@ -20,6 +20,8 @@ import logging
 import math
 import os
 import re
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -36,10 +38,20 @@ REFRESH_AFTER = "30 days"
 # would mean hundreds of cells).
 MAX_DISCOVERY_RADIUS_M = 5000
 MAX_CELLS = 64
-OVERPASS_URL = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
-# Searches wait for this, so keep it short. If Overpass is slow, the search
-# returns known cafes and the area is retried after RETRY_AFTER_FAILURE.
-OVERPASS_TIMEOUT_S = 12
+# Public Overpass servers, tried in order until one answers. OVERPASS_URL
+# (comma-separated) overrides the list, e.g. with a self-hosted server.
+OVERPASS_URLS = [u.strip() for u in os.environ.get("OVERPASS_URL", ",".join([
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+])).split(",") if u.strip()]
+# How long Overpass may spend on the query, how long we wait for one server,
+# and the most a search will wait in total. The first search in a new area
+# can be slow; later ones use the saved cafes. After a failure the area is
+# retried after RETRY_AFTER_FAILURE.
+OVERPASS_QUERY_TIMEOUT_S = 25
+OVERPASS_HTTP_TIMEOUT_S = 30
+OVERPASS_TOTAL_BUDGET_S = 45
 RETRY_AFTER_FAILURE = "10 minutes"
 # Treat a hand-added cafe and an OpenStreetMap cafe as the same place when
 # they're this close and their names match.
@@ -79,7 +91,7 @@ def bbox_of(cells: list[tuple[int, int]]) -> tuple[float, float, float, float]:
 
 def overpass_query(bbox: tuple[float, float, float, float]) -> str:
     s, w, n, e = bbox
-    return (f"[out:json][timeout:{OVERPASS_TIMEOUT_S}];"
+    return (f"[out:json][timeout:{OVERPASS_QUERY_TIMEOUT_S}];"
             f'(node["amenity"="cafe"]["name"]({s},{w},{n},{e});'
             f'way["amenity"="cafe"]["name"]({s},{w},{n},{e}););'
             "out center tags;")
@@ -94,7 +106,19 @@ def format_address(tags: dict) -> str | None:
     return ", ".join(parts) or None
 
 
+class OverpassError(RuntimeError):
+    pass
+
+
 def parse_overpass(payload: dict) -> list[OsmCafe]:
+    # A busy server often answers 200 OK with a "remark" and no (or partial)
+    # results instead of an error status. Treat that as a failure; otherwise
+    # the area would be saved as having no cafes.
+    remark = payload.get("remark") or ""
+    if remark and any(w in remark.lower() for w in ("error", "timed out", "out of memory", "abort")):
+        raise OverpassError(f"Overpass reported: {remark[:200]}")
+    if "elements" not in payload:
+        raise OverpassError("Overpass response had no elements list")
     cafes = []
     for el in payload.get("elements", []):
         tags = el.get("tags") or {}
@@ -112,12 +136,42 @@ def parse_overpass(payload: dict) -> list[OsmCafe]:
     return cafes
 
 
-def fetch_overpass(bbox: tuple[float, float, float, float]) -> list[OsmCafe]:
+def fetch_from(url: str, bbox: tuple[float, float, float, float], timeout: float) -> list[OsmCafe]:
     data = urllib.parse.urlencode({"data": overpass_query(bbox)}).encode()
-    req = urllib.request.Request(OVERPASS_URL, data=data,
-                                 headers={"User-Agent": "bloom-cafe-finder/0.1"})
-    with urllib.request.urlopen(req, timeout=OVERPASS_TIMEOUT_S) as resp:
-        return parse_overpass(json.load(resp))
+    req = urllib.request.Request(url, data=data, headers={
+        "User-Agent": "bloom-cafe-finder/0.1 (+https://github.com/tonynunez678-arch/Bloom)",
+        "Accept": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read()
+    except urllib.error.HTTPError as e:
+        detail = e.read(300).decode("utf-8", "replace").strip().replace("\n", " ")
+        raise OverpassError(f"HTTP {e.code} {e.reason}: {detail[:200]}") from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise OverpassError(f"{type(e).__name__}: {e}") from e
+    try:
+        payload = json.loads(body)
+    except ValueError as e:
+        raise OverpassError(f"Not JSON (starts {body[:80]!r})") from e
+    return parse_overpass(payload)
+
+
+def fetch_overpass(bbox: tuple[float, float, float, float]) -> list[OsmCafe]:
+    """Try each Overpass server in turn. Raises OverpassError if all fail."""
+    deadline = time.monotonic() + OVERPASS_TOTAL_BUDGET_S
+    errors = []
+    for url in OVERPASS_URLS:
+        remaining = deadline - time.monotonic()
+        if remaining < 3:
+            errors.append(f"{url}: skipped, out of time")
+            break
+        try:
+            return fetch_from(url, bbox, min(OVERPASS_HTTP_TIMEOUT_S, remaining))
+        except OverpassError as e:
+            log.warning("Overpass server %s failed: %s", url, e)
+            errors.append(f"{url}: {e}")
+    raise OverpassError("; ".join(errors))
 
 
 # Swapped out in tests.
@@ -149,7 +203,10 @@ def same_name(a: str, b: str) -> bool:
 
 @dataclass
 class DiscoveryResult:
-    status: str  # "skipped" | "cached" | "fetched" | "failed" | "limited"
+    # skipped: search too wide; cached: area checked recently; fetched: looked
+    # it up now; failed: lookup failed now or recently (retrying later);
+    # limited: too many lookups (rate limit)
+    status: str
     added: int = 0
     linked: int = 0
 
@@ -166,13 +223,23 @@ def claim_stale_cells(c, cells: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return [(r["cell_lat"], r["cell_lng"]) for r in rows]
 
 
-def back_off_cells(c, cells: list[tuple[int, int]]) -> None:
+def back_off_cells(c, cells: list[tuple[int, int]], error: str) -> None:
     """After a failed fetch, make the cells look stale again RETRY_AFTER_FAILURE from now."""
     c.execute(f"""UPDATE discovered_cells
                   SET fetched_at = now() - interval '{REFRESH_AFTER}' + interval '{RETRY_AFTER_FAILURE}',
-                      cafe_count = NULL
+                      cafe_count = NULL, last_error = %s
                   WHERE (cell_lat, cell_lng) IN (SELECT * FROM unnest(%s::int[], %s::int[]))""",
-              ([a for a, _ in cells], [b for _, b in cells]))
+              (error[:1000], [a for a, _ in cells], [b for _, b in cells]))
+
+
+def recently_failed(c, cells: list[tuple[int, int]]) -> bool:
+    """Whether any of these cells is waiting to retry after a failed lookup."""
+    return c.execute(
+        """SELECT EXISTS (SELECT 1 FROM discovered_cells
+                          WHERE last_error IS NOT NULL
+                            AND (cell_lat, cell_lng) IN (SELECT * FROM unnest(%s::int[], %s::int[])))
+           AS failed""",
+        ([a for a, _ in cells], [b for _, b in cells])).fetchone()["failed"]
 
 
 def unclaim_cells(c, cells: list[tuple[int, int]]) -> None:
@@ -225,8 +292,10 @@ def discover(lat: float, lng: float, radius_m: float,
 
     with conn() as c:
         claimed = claim_stale_cells(c, cells)
-    if not claimed:
-        return DiscoveryResult("cached")
+        if not claimed:
+            # Say so if part of this area is waiting to retry after a failure,
+            # rather than quietly showing fewer cafes.
+            return DiscoveryResult("failed" if recently_failed(c, cells) else "cached")
     if not allow():
         with conn() as c:
             unclaim_cells(c, claimed)
@@ -235,15 +304,15 @@ def discover(lat: float, lng: float, radius_m: float,
     # No database connection is held during the network call.
     try:
         found = fetch_cafes(bbox_of(claimed))
-    except Exception:
-        log.exception("Overpass fetch failed for %s cells", len(claimed))
+    except Exception as e:
+        log.error("OpenStreetMap lookup failed for %s cells: %s", len(claimed), e)
         with conn() as c:
-            back_off_cells(c, claimed)
+            back_off_cells(c, claimed, f"{type(e).__name__}: {e}")
         return DiscoveryResult("failed")
 
     with conn() as c:
         added, linked = save_cafes(c, found)
-        c.execute("UPDATE discovered_cells SET cafe_count = %s WHERE (cell_lat, cell_lng) IN "
+        c.execute("UPDATE discovered_cells SET cafe_count = %s, last_error = NULL WHERE (cell_lat, cell_lng) IN "
                   "(SELECT * FROM unnest(%s::int[], %s::int[]))",
                   (len(found), [a for a, _ in claimed], [b for _, b in claimed]))
     log.info("discovered %s cafes (%s new, %s linked) in %s cells", len(found), added, linked, len(claimed))

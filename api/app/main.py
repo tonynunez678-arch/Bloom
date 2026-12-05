@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -5,13 +6,15 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from . import discovery, photos, ratelimit, scoring, speedtest
+from . import discovery, migrate, photos, places, ratelimit, scoring, speedtest
 from .ratelimit import limiter
 from .db import close_pool, conn
 
 
 @asynccontextmanager
 async def lifespan(_app):
+    if os.environ.get("AUTO_MIGRATE", "on").lower() not in ("0", "off", "false"):
+        migrate.apply_all()
     yield
     close_pool()
 
@@ -139,6 +142,30 @@ def search_cafes(request: Request, lat: float = Query(ge=-90, le=90), lng: float
     results.sort(key=lambda r: (-r["score"], r["distance_m"]))
     return {"mode": mode, "results": results[:limit],
             "discovery": {"status": found.status, "added": found.added}}
+
+
+@app.get("/search", dependencies=[Depends(limiter(ratelimit.TEXT_SEARCH))])
+def search(q: str = Query(min_length=2, max_length=100),
+           lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180)):
+    """The search box: cafes whose name matches (nearest first), and places
+    (cities, neighborhoods, addresses) to move the map to."""
+    near = (lat, lng) if lat is not None and lng is not None else None
+    pattern = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    with conn() as c:
+        if near:
+            cafes = c.execute(
+                """SELECT id, name, address, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
+                          round(ST_Distance(location, ST_MakePoint(%s, %s)::geography)) AS distance_m
+                   FROM cafes WHERE name ILIKE %s
+                   ORDER BY location <-> ST_MakePoint(%s, %s)::geography LIMIT 8""",
+                (near[1], near[0], pattern, near[1], near[0])).fetchall()
+        else:
+            cafes = c.execute(
+                """SELECT id, name, address, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
+                          NULL AS distance_m
+                   FROM cafes WHERE name ILIKE %s ORDER BY name LIMIT 8""", (pattern,)).fetchall()
+    found_places, status = places.search_places(q, near)
+    return {"cafes": cafes, "places": [vars(p) for p in found_places], "places_status": status}
 
 
 @app.get("/cafes/{cafe_id}")

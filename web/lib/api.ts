@@ -89,3 +89,21 @@ export function describe(name: AttributeName, a: Attribute): string | null {
 export function formatDistance(m: number): string {
   return m < 1000 ? `${m} m` : `${(m / 1609.34).toFixed(1)} mi`;
 }
+
+export type CafeMatch = { id: number; name: string; address: string | null; lat: number; lng: number; distance_m: number | null };
+export type PlaceMatch = { name: string; detail: string; lat: number; lng: number; kind: string };
+export type TextSearch = {
+  cafes: CafeMatch[];
+  places: PlaceMatch[];
+  // ok/cached: places looked up; busy: too many place searches this second; failed: lookup failed
+  places_status: "ok" | "cached" | "busy" | "failed";
+};
+
+/** The search box: cafes by name (nearest first) and places to move the map to. */
+export async function searchText(q: string, near: [number, number] | null): Promise<TextSearch> {
+  const params = new URLSearchParams({ q });
+  if (near) { params.set("lat", String(near[0])); params.set("lng", String(near[1])); }
+  const res = await fetch(`/api/search?${params}`);
+  if (!res.ok) throw new Error(await errorMessage(res, "Search failed"));
+  return res.json();
+}

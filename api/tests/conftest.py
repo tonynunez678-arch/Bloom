@@ -16,6 +16,8 @@ def apply_migrations(c) -> None:
 def no_network_discovery(monkeypatch):
     """Tests never call the real Overpass API; tests that need cafes from it patch this."""
     monkeypatch.setattr(discovery, "fetch_cafes", lambda bbox: [])
+    from app import places
+    monkeypatch.setattr(places, "fetch_places", lambda q, near: [])
 
 
 @pytest.fixture(autouse=True)
