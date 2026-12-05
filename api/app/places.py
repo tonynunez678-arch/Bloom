@@ -20,7 +20,6 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 
-from . import ratelimit
 from .db import conn
 
 log = logging.getLogger("bloom.places")
@@ -28,7 +27,8 @@ log = logging.getLogger("bloom.places")
 NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 CACHE_FOR = "30 days"
 TIMEOUT_S = 8
-GLOBAL_THROTTLE = ratelimit.Limit("nominatim_all", 1, 1)  # 1 request per second, everyone
+MIN_SPACING_S = 1.0   # Nominatim: at most one request per second, from all of Bloom
+MAX_WAIT_S = 2.5      # how long a search waits for a free slot before giving up
 
 
 class PlaceSearchError(RuntimeError):
@@ -88,6 +88,28 @@ def fetch_nominatim(q: str, near: tuple[float, float] | None) -> list[Place]:
 fetch_places = fetch_nominatim
 
 
+def take_slot() -> bool:
+    """Claim the right to call Nominatim now, if the last call was at least
+    MIN_SPACING_S ago. Atomic across API processes."""
+    with conn() as c:
+        row = c.execute(
+            """INSERT INTO throttles (name, last_at) VALUES ('nominatim', clock_timestamp())
+               ON CONFLICT (name) DO UPDATE SET last_at = clock_timestamp()
+                 WHERE throttles.last_at <= clock_timestamp() - make_interval(secs => %s)
+               RETURNING last_at""", (MIN_SPACING_S,)).fetchone()
+    return row is not None
+
+
+def wait_for_slot() -> bool:
+    deadline = time.monotonic() + MAX_WAIT_S
+    while True:
+        if take_slot():
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.2)
+
+
 def search_places(q: str, near: tuple[float, float] | None) -> tuple[list[Place], str]:
     """Returns (places, status). status: "ok" | "cached" | "busy" | "failed"."""
     key = normalize(q)
@@ -97,15 +119,8 @@ def search_places(q: str, near: tuple[float, float] | None) -> tuple[list[Place]
             (key,)).fetchone()
     if row:
         return [Place(**p) for p in row["results"]], "cached"
-    # Nominatim allows one request per second. If this second is taken, wait
-    # for the next one (twice at most) rather than failing right away.
-    for attempt in range(3):
-        allowed, retry_after = ratelimit.hit("all", GLOBAL_THROTTLE)
-        if allowed:
-            break
-        if attempt < 2:
-            time.sleep(min(retry_after, 1) + 0.05)
-    else:
+    # Wait briefly for a free slot rather than failing right away.
+    if not wait_for_slot():
         return [], "busy"
     try:
         places = fetch_places(q, near)

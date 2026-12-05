@@ -31,7 +31,7 @@ def client():
     from conftest import apply_migrations
     with conn() as c:
         apply_migrations(c)
-        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache "
+        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits, place_search_cache, throttles "
                   "RESTART IDENTITY CASCADE")
         c.execute("""INSERT INTO cafes (name, location) VALUES
             ('Philz Coffee', ST_MakePoint(-121.885099, 37.333597)::geography),
@@ -86,15 +86,14 @@ def test_back_to_back_place_searches_wait_their_turn(client, monkeypatch):
     monkeypatch.setattr(places, "fetch_places", lambda q, near: sent.append(time.monotonic()) or [Place("X", "", 37.0, -121.0, "city")])
     statuses = [client.get("/search", params={"q": f"town {i}"}).json()["places_status"] for i in range(3)]
     assert statuses == ["ok", "ok", "ok"]
-    # Never more than one lookup in the same second.
-    assert all(b - a >= 0.5 for a, b in zip(sent, sent[1:]))
+    # At least a full second between lookups, whatever the clock says.
+    assert all(b - a >= 0.95 for a, b in zip(sent, sent[1:])), [round(b - a, 3) for a, b in zip(sent, sent[1:])]
 
 
 @needs_db
 def test_place_search_gives_up_when_the_second_stays_busy(client, monkeypatch):
-    from app import ratelimit
-    monkeypatch.setattr(ratelimit, "hit", lambda key, limit, now=None: (False, 1))
-    monkeypatch.setattr(places.time, "sleep", lambda s: None)
+    monkeypatch.setattr(places, "take_slot", lambda: False)
+    monkeypatch.setattr(places, "MAX_WAIT_S", 0.3)
     assert client.get("/search", params={"q": "busy town"}).json()["places_status"] == "busy"
 
 
