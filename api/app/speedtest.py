@@ -6,10 +6,13 @@ bytes. Payloads are random so nothing along the way can compress them.
 import os
 import time
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-router = APIRouter(prefix="/speedtest", tags=["speedtest"])
+from . import ratelimit
+
+router = APIRouter(prefix="/speedtest", tags=["speedtest"],
+                   dependencies=[Depends(ratelimit.limiter(ratelimit.SPEEDTEST))])
 
 MAX_DOWNLOAD_BYTES = 25_000_000
 MAX_UPLOAD_BYTES = 10_000_000

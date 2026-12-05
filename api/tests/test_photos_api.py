@@ -51,7 +51,7 @@ def fresh(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "root", tmp_path)
     with conn() as c:
         apply_migrations(c)
-        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits RESTART IDENTITY CASCADE")
         c.execute("INSERT INTO cafes (name, location) VALUES ('Philz', ST_MakePoint(%s, %s)::geography), "
                   "('Other', ST_MakePoint(%s, %s)::geography)",
                   (CAFE[1], CAFE[0], CAFE[1] + 0.01, CAFE[0]))

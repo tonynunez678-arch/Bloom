@@ -1,8 +1,8 @@
 """Photo upload and serving."""
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from . import images
+from . import images, ratelimit
 from .db import conn
 from .storage import storage
 
@@ -16,7 +16,8 @@ def photo_url(key: str) -> str:
     return f"/photos/{key}"
 
 
-@router.post("/cafes/{cafe_id}/photos", status_code=201)
+@router.post("/cafes/{cafe_id}/photos", status_code=201,
+             dependencies=[Depends(ratelimit.limiter(ratelimit.PHOTO))])
 async def upload_photo(cafe_id: int, checkin_id: int = Form(...), file: UploadFile = File(...)):
     """Attach a photo to a recent check-in at this cafe.
 

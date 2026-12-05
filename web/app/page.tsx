@@ -86,6 +86,9 @@ export default function Home() {
           {discovery?.status === "failed" && (
             <p className="status">Couldn&apos;t reach OpenStreetMap to look for new cafes, so this shows the cafes Bloom already knows.</p>
           )}
+          {discovery?.status === "limited" && (
+            <p className="status">Bloom has looked up a lot of new areas recently, so this shows the cafes it already knows. Try again in a bit.</p>
+          )}
           {cafes?.length === 0 && <p className="status">No cafes found within {RADIUS_M / 1000} km.</p>}
           {cafes?.map((c) => {
             const noReports = hasNoReports(c);

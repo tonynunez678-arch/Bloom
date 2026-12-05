@@ -33,10 +33,17 @@ export type CafeResult = {
 
 export type Discovery = {
   // fetched: looked up new cafes on OpenStreetMap; cached: area checked recently;
-  // failed: OpenStreetMap unreachable; skipped: search area too large
-  status: "fetched" | "cached" | "failed" | "skipped";
+  // failed: OpenStreetMap unreachable; skipped: search area too large;
+  // limited: too many lookups recently (rate limit)
+  status: "fetched" | "cached" | "failed" | "skipped" | "limited";
   added: number;
 };
+
+/** The API's error message (e.g. "Too many requests. Please try again in about 3 minutes."), or a fallback. */
+export async function errorMessage(res: Response, fallback: string): Promise<string> {
+  const body = await res.json().catch(() => null);
+  return typeof body?.detail === "string" ? body.detail : `${fallback} (${res.status})`;
+}
 
 export async function searchCafes(params: {
   lat: number;
@@ -52,7 +59,7 @@ export async function searchCafes(params: {
     limit: "50",
   });
   const res = await fetch(`/api/cafes?${q}`);
-  if (!res.ok) throw new Error(`Search failed (${res.status})`);
+  if (!res.ok) throw new Error(await errorMessage(res, "Search failed"));
   return res.json();
 }
 

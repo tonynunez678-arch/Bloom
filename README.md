@@ -89,6 +89,23 @@ Cafe data © OpenStreetMap contributors, under the [Open Database License](https
 
 The public Overpass server is shared and rate-limited, which is fine for development and light use. For a real launch, set `OVERPASS_URL` to a self-hosted Overpass instance, or import a regional extract (for example from Geofabrik) on a schedule.
 
+## Rate limits (`api/app/ratelimit.py`)
+
+Counters live in Postgres (`rate_limits` table), so every API process shares them. Each limit is per visitor, in fixed time windows:
+
+| What | Limit |
+|---|---|
+| Speed test transfers | 30 per 10 min (one full test uses up to 7) |
+| Check-ins | 10 per hour |
+| Photo uploads | 20 per hour |
+| Adding a cafe | 5 per hour |
+| Searches | 120 per 10 min |
+| OpenStreetMap lookups | 30 per hour per visitor, 300 per hour in total |
+
+Over a limit, the API returns `429 Too Many Requests` with a `Retry-After` header, and the app shows "try again in about N minutes". OpenStreetMap lookups only count when Bloom actually queries OpenStreetMap; over that limit, search keeps working with the cafes it already knows.
+
+**Identifying visitors.** The web server forwards API calls without adding the visitor's address, and passes on any `X-Forwarded-For` header the visitor sends. So by default (`TRUSTED_PROXY_HOPS=0`) the header is ignored, and locally every visitor counts as one. When deployed behind a platform proxy that appends the real address (Fly.io, Railway, Render), set `TRUSTED_PROXY_HOPS=1`. The header is then trusted only for requests from private-network addresses (`TRUSTED_PROXY_CIDRS`), so keep the API itself off the public internet. Set `RATE_LIMITS=off` to disable limits entirely.
+
 ## Photos and tagging
 
 1. **Upload** (`POST /cafes/{id}/photos`): a photo must belong to a check-in at the same cafe from the last hour, which also puts it under the 50m rule. Each check-in can have up to 3 photos. The browser shrinks the photo first; the server then re-encodes it as a JPEG of at most 1600px and drops all metadata, including GPS. Files are stored on local disk (`PHOTO_DIR`) behind a small storage class that a cloud bucket can replace.

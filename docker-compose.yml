@@ -14,6 +14,7 @@ services:
       - ./db/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
       - ./db/migrations/002_photo_tagging.sql:/docker-entrypoint-initdb.d/002_photo_tagging.sql:ro
       - ./db/migrations/003_osm_discovery.sql:/docker-entrypoint-initdb.d/003_osm_discovery.sql:ro
+      - ./db/migrations/004_rate_limits.sql:/docker-entrypoint-initdb.d/004_rate_limits.sql:ro
       - ./db/seed/cafes.sql:/docker-entrypoint-initdb.d/900_seed_cafes.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bloom"]

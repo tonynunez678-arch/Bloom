@@ -1,6 +1,8 @@
 // Measurement helpers for check-ins. The pure functions at the top are unit
 // tested in measure.test.ts; the browser-only parts are below them.
 
+import { errorMessage } from "./api.ts";
+
 // --- Pure helpers -----------------------------------------------------------
 
 export const MAX_CHECKIN_DISTANCE_M = 50;
@@ -82,7 +84,7 @@ export async function measureDownload(apiBase = "/api"): Promise<number> {
   return rampedSpeed(DOWNLOAD_SIZES, async (bytes) => {
     const t0 = performance.now();
     const res = await fetch(`${apiBase}/speedtest/download?bytes=${bytes}&r=${Math.random()}`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`Download test failed (${res.status})`);
+    if (!res.ok) throw new Error(await errorMessage(res, "Download test failed"));
     await res.arrayBuffer();
     return (performance.now() - t0) / 1000;
   });
@@ -95,7 +97,7 @@ export async function measureUpload(apiBase = "/api"): Promise<number> {
     for (let i = 0; i < bytes; i += 65536) crypto.getRandomValues(payload.subarray(i, i + 65536));
     const t0 = performance.now();
     const res = await fetch(`${apiBase}/speedtest/upload`, { method: "POST", body: payload });
-    if (!res.ok) throw new Error(`Upload test failed (${res.status})`);
+    if (!res.ok) throw new Error(await errorMessage(res, "Upload test failed"));
     await res.json();
     return (performance.now() - t0) / 1000;
   });

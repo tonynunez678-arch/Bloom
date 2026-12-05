@@ -22,6 +22,7 @@ import os
 import re
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
@@ -148,7 +149,7 @@ def same_name(a: str, b: str) -> bool:
 
 @dataclass
 class DiscoveryResult:
-    status: str  # "skipped" | "cached" | "fetched" | "failed"
+    status: str  # "skipped" | "cached" | "fetched" | "failed" | "limited"
     added: int = 0
     linked: int = 0
 
@@ -170,6 +171,13 @@ def back_off_cells(c, cells: list[tuple[int, int]]) -> None:
     c.execute(f"""UPDATE discovered_cells
                   SET fetched_at = now() - interval '{REFRESH_AFTER}' + interval '{RETRY_AFTER_FAILURE}',
                       cafe_count = NULL
+                  WHERE (cell_lat, cell_lng) IN (SELECT * FROM unnest(%s::int[], %s::int[]))""",
+              ([a for a, _ in cells], [b for _, b in cells]))
+
+
+def unclaim_cells(c, cells: list[tuple[int, int]]) -> None:
+    """Give claimed cells back (mark them stale) so a later search fetches them."""
+    c.execute(f"""UPDATE discovered_cells SET fetched_at = now() - interval '{REFRESH_AFTER}' - interval '1 second'
                   WHERE (cell_lat, cell_lng) IN (SELECT * FROM unnest(%s::int[], %s::int[]))""",
               ([a for a, _ in cells], [b for _, b in cells]))
 
@@ -205,7 +213,10 @@ def save_cafes(c, found: list[OsmCafe]) -> tuple[int, int]:
     return added, linked
 
 
-def discover(lat: float, lng: float, radius_m: float) -> DiscoveryResult:
+def discover(lat: float, lng: float, radius_m: float,
+             allow: Callable[[], bool] = lambda: True) -> DiscoveryResult:
+    """`allow` is asked only when OpenStreetMap actually needs to be queried
+    (rate limiting); if it says no, the search uses the cafes already known."""
     if radius_m > MAX_DISCOVERY_RADIUS_M:
         return DiscoveryResult("skipped")
     cells = cells_for(lat, lng, radius_m)
@@ -216,6 +227,10 @@ def discover(lat: float, lng: float, radius_m: float) -> DiscoveryResult:
         claimed = claim_stale_cells(c, cells)
     if not claimed:
         return DiscoveryResult("cached")
+    if not allow():
+        with conn() as c:
+            unclaim_cells(c, claimed)
+        return DiscoveryResult("limited")
 
     # No database connection is held during the network call.
     try:

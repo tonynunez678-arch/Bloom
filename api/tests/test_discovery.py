@@ -84,7 +84,7 @@ def db():
     from conftest import apply_migrations
     with conn() as c:
         apply_migrations(c)
-        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE photos, checkins, cafes, users, discovered_cells, rate_limits RESTART IDENTITY CASCADE")
         # Two hand-picked cafes as in the San Jose seed.
         c.execute("""INSERT INTO cafes (name, address, location) VALUES
             ('Philz Coffee', '118 Paseo de San Antonio Walk', ST_MakePoint(-121.885099, 37.333597)::geography),

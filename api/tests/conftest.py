@@ -16,3 +16,10 @@ def apply_migrations(c) -> None:
 def no_network_discovery(monkeypatch):
     """Tests never call the real Overpass API; tests that need cafes from it patch this."""
     monkeypatch.setattr(discovery, "fetch_cafes", lambda bbox: [])
+
+
+@pytest.fixture(autouse=True)
+def no_rate_limits(monkeypatch):
+    """Most tests make many requests; test_ratelimit.py turns limits back on."""
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "ENABLED", False)

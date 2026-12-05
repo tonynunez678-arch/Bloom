@@ -2,10 +2,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from . import discovery, photos, scoring, speedtest
+from . import discovery, photos, ratelimit, scoring, speedtest
+from .ratelimit import limiter
 from .db import close_pool, conn
 
 
@@ -99,8 +100,8 @@ def modes():
              "weights": m.weights} for m in scoring.MODES.values()]
 
 
-@app.get("/cafes")
-def search_cafes(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
+@app.get("/cafes", dependencies=[Depends(limiter(ratelimit.SEARCH))])
+def search_cafes(request: Request, lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
                  mode: ModeKey = "focus", radius_m: int = Query(2000, gt=0, le=20000),
                  limit: int = Query(20, gt=0, le=100)):
     """Cafes within radius_m, ranked by how well they match the mode right now.
@@ -108,7 +109,7 @@ def search_cafes(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, 
     Cafes in areas Bloom hasn't looked at recently are first fetched from
     OpenStreetMap. If that fails, the search still returns known cafes.
     """
-    found = discovery.discover(lat, lng, radius_m)
+    found = discovery.discover(lat, lng, radius_m, allow=lambda: ratelimit.allow_discovery(request))
     with conn() as c:
         cafes = c.execute(
             """SELECT cf.id, cf.name, cf.address, cf.source,
@@ -155,7 +156,7 @@ def get_cafe(cafe_id: int, mode: ModeKey = "focus"):
             "attributes": _attrs_json(m), "report_count": len(reports[cafe_id])}
 
 
-@app.post("/cafes", status_code=201)
+@app.post("/cafes", status_code=201, dependencies=[Depends(limiter(ratelimit.ADD_CAFE))])
 def add_cafe(body: NewCafeIn):
     """Add a cafe that OpenStreetMap is missing, at the user's current location."""
     name = " ".join(body.name.split())
@@ -175,7 +176,7 @@ def add_cafe(body: NewCafeIn):
     return row
 
 
-@app.post("/cafes/{cafe_id}/checkins", status_code=201)
+@app.post("/cafes/{cafe_id}/checkins", status_code=201, dependencies=[Depends(limiter(ratelimit.CHECKIN))])
 def create_checkin(cafe_id: int, body: CheckinIn):
     """Plant a bloom. The user must be within 50m of the cafe."""
     with conn() as c:
