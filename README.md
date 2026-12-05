@@ -54,6 +54,20 @@ Open the `https://….trycloudflare.com` address it shows on your phone.
 - Anyone who has the address can use your Bloom, so share it only with people you want testing.
 - Quick tunnels don't pass live updates. The app notices, stops trying after 3 attempts, and refreshes the list every minute instead.
 
+**If Cloudflare refuses** (the tunnel log shows `status 429`), use an SSH tunnel instead. Windows includes `ssh`, so there's nothing to install. Start Bloom with `docker compose up`, then in a second window run:
+
+```powershell
+ssh -o ServerAliveInterval=30 -R 80:127.0.0.1:3000 nokey@localhost.run
+```
+
+It prints an `https://….lhr.life` address; keep the window open while testing. If that one disconnects, [Pinggy](https://pinggy.io) works the same way (its free links are time-limited):
+
+```powershell
+ssh -p 443 -o ServerAliveInterval=30 -R0:127.0.0.1:3000 free.pinggy.io
+```
+
+Use `127.0.0.1` rather than `localhost`: on Windows, `localhost` can resolve to an IPv6 address that Docker isn't listening on.
+
 ## Status
 
 | MVP step | Status |
