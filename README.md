@@ -106,6 +106,13 @@ Cafe data © OpenStreetMap contributors, under the [Open Database License](https
 
 The public Overpass server is shared and rate-limited, which is fine for development and light use. For a real launch, set `OVERPASS_URL` to a self-hosted Overpass instance, or import a regional extract (for example from Geofabrik) on a schedule.
 
+## Your Garden: accounts, saved cafes and reputation
+
+- **Accounts** (`api/app/auth.py`): username and password. Passwords are hashed with Argon2. Signing in sets a random session token in an HttpOnly, SameSite=Lax cookie, and only its SHA-256 is stored. Set `COOKIE_SECURE=on` when serving over HTTPS. Sign-up and sign-in are rate limited.
+- **Check-ins** are tied to the signed-in user by the server; a `user_id` sent by the browser is ignored. Anonymous check-ins still work but count half as much.
+- **Your garden** (`/garden`, `api/app/garden.py`): save cafes from their card, and see them with your stats.
+- **Reputation** (`api/app/reputation.py`): each signed-in user's reports are compared with other people's at the same cafe around the same time (noise within an hour, Wi-Fi within 3 days, seats within 30 minutes, outlets within 30 days). Each agreeing report adds 0.05 and each far-off one subtracts 0.25, starting at 1.0 and kept between 0.2 and 2.0. A report is only judged when at least two others exist. The worker recomputes everyone every 10 minutes (`python -m app.reputation` does it once). Scoring multiplies each report's weight by its author's reputation.
+
 ## Rate limits (`api/app/ratelimit.py`)
 
 Counters live in Postgres (`rate_limits` table), so every API process shares them. Each limit is per visitor, in fixed time windows:

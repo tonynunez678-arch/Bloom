@@ -177,3 +177,22 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .search { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
   .header .locate { margin-left: auto; }
 }
+
+/* --- Accounts and garden ---------------------------------------------- */
+.account-link {
+  border: 1px solid var(--line); background: var(--paper); color: var(--coffee);
+  border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.save-btn {
+  border: 1px solid var(--line); background: var(--paper); color: var(--coffee);
+  border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; margin-left: 8px;
+}
+.save-btn[aria-pressed="true"] { background: var(--blush); border-color: var(--blush); color: var(--coffee-dark); }
+.garden-nav { display: flex; justify-content: space-between; align-items: center; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 8px; }
+.stats strong { display: block; font-size: 24px; color: var(--coffee); }
+.stats span { font-size: 12px; color: var(--muted); }
+.garden-title { font-size: 16px; margin: 18px 0 8px; }
+.garden-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.garden-item .muted { margin: 2px 0 0; }
+.garden-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }

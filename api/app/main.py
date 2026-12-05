@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from . import discovery, migrate, photos, places, ratelimit, scoring, speedtest
+from . import auth, discovery, garden, migrate, photos, places, ratelimit, reputation, scoring, speedtest
 from .ratelimit import limiter
 from .db import close_pool, conn
 
@@ -22,6 +22,8 @@ async def lifespan(_app):
 app = FastAPI(title="Bloom API", version="0.1.0", lifespan=lifespan)
 app.include_router(speedtest.router)
 app.include_router(photos.router)
+app.include_router(auth.router)
+app.include_router(garden.router)
 
 MAX_CHECKIN_DISTANCE_M = 50
 REPORT_LOOKBACK = timedelta(days=60)
@@ -35,7 +37,6 @@ Availability = Literal["none", "few", "plenty"]
 class CheckinIn(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    user_id: int | None = None
     wifi_down_mbps: float | None = Field(default=None, ge=0)
     wifi_up_mbps: float | None = Field(default=None, ge=0)
     noise_db: float | None = Field(default=None, ge=0, le=140)
@@ -63,10 +64,10 @@ def _load_reports(c, cafe_ids: list[int]):
     rows = c.execute(
         """SELECT ch.cafe_id, ch.created_at, ch.wifi_down_mbps, ch.noise_db,
                   ch.outlets::text AS outlets, ch.seats::text AS seats,
-                  COALESCE(u.reputation, 1.0) AS reputation
+                  COALESCE(u.reputation, %s) AS reputation
            FROM checkins ch LEFT JOIN users u ON u.id = ch.user_id
            WHERE ch.cafe_id = ANY(%s) AND ch.created_at >= %s""",
-        (cafe_ids, since)).fetchall()
+        (reputation.ANONYMOUS_WEIGHT, cafe_ids, since)).fetchall()
     for r in rows:
         cid = r.pop("cafe_id")
         reports[cid].append(scoring.Report(**r))
@@ -204,7 +205,7 @@ def add_cafe(body: NewCafeIn):
 
 
 @app.post("/cafes/{cafe_id}/checkins", status_code=201, dependencies=[Depends(limiter(ratelimit.CHECKIN))])
-def create_checkin(cafe_id: int, body: CheckinIn):
+def create_checkin(cafe_id: int, body: CheckinIn, user: dict | None = Depends(auth.current_user)):
     """Plant a bloom. The user must be within 50m of the cafe."""
     with conn() as c:
         row = c.execute(
@@ -221,7 +222,7 @@ def create_checkin(cafe_id: int, body: CheckinIn):
                                      noise_db, device_id, outlets, seats)
                VALUES (%s, %s, ST_MakePoint(%s, %s)::geography, %s, %s, %s, %s, %s, %s)
                RETURNING id, created_at""",
-            (cafe_id, body.user_id, body.lng, body.lat, body.wifi_down_mbps,
+            (cafe_id, user["id"] if user else None, body.lng, body.lat, body.wifi_down_mbps,
              body.wifi_up_mbps, body.noise_db, body.device_id, body.outlets,
              body.seats)).fetchone()
     return {**new, "cafe_id": cafe_id,

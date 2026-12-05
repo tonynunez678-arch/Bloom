@@ -7,6 +7,7 @@ import {
   MODES, describe, formatDistance, hasNoReports, searchCafes, searchText,
   type AttributeName, type CafeResult, type Discovery, type ModeKey, type TextSearch,
 } from "@/lib/api";
+import { fetchMe, gardenIds, setSaved, type Me } from "@/lib/auth";
 
 // Leaflet touches `window`, so the map only renders in the browser.
 const CafeMap = dynamic(() => import("@/components/CafeMap"), {
@@ -59,6 +60,19 @@ export default function Home() {
   const [results, setResults] = useState<TextSearch | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+
+  // Signed-in user and the cafes in their garden.
+  const [me, setMe] = useState<Me | null>(null);
+  const [saved, setSavedIds] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    fetchMe().then((m) => { setMe(m); if (m) gardenIds().then(setSavedIds); });
+  }, []);
+  const toggleSaved = async (id: number) => {
+    const next = !saved.has(id);
+    setSavedIds((s) => { const n = new Set(s); if (next) n.add(id); else n.delete(id); return n; });
+    try { await setSaved(id, next); }
+    catch { setSavedIds((s) => { const n = new Set(s); if (next) n.delete(id); else n.add(id); return n; }); }
+  };
 
   const locate = useCallback(() => {
     setArea({ kind: "locating" });
@@ -199,6 +213,9 @@ export default function Home() {
         <button className="locate" onClick={() => { closeSearch(); locate(); }} disabled={area.kind === "locating"}>
           Near me
         </button>
+        {me
+          ? <Link className="account-link" href="/garden">Your garden</Link>
+          : <Link className="account-link" href="/signin">Sign in</Link>}
       </header>
 
       <nav className="modes" aria-label="Mode">
@@ -271,6 +288,12 @@ export default function Home() {
                   <Link className="plant-link" href={`/checkin/${c.id}`} onClick={(e) => e.stopPropagation()}>
                     Plant a bloom here
                   </Link>
+                  {me
+                    ? <button className="save-btn" aria-pressed={saved.has(c.id)}
+                        onClick={(e) => { e.stopPropagation(); toggleSaved(c.id); }}>
+                        {saved.has(c.id) ? "Saved" : "Save"}
+                      </button>
+                    : <Link className="save-btn" href="/signin?next=/" onClick={(e) => e.stopPropagation()}>Save</Link>}
                 </div>
               </article>
             );

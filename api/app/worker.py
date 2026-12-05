@@ -1,4 +1,5 @@
-"""Background worker that tags uploaded photos.
+"""Background worker that tags uploaded photos (and refreshes reputation
+every REPUTATION_EVERY_S).
 
 Postgres is the job queue: the worker claims untagged photos with
 FOR UPDATE SKIP LOCKED, so several workers can run without grabbing the same
@@ -29,6 +30,7 @@ BATCH = 8
 MAX_ATTEMPTS = 3
 CLAIM_TIMEOUT = "5 minutes"
 IDLE_SLEEP_S = 3.0
+REPUTATION_EVERY_S = 600
 
 
 def claim(batch: int = BATCH) -> list[dict]:
@@ -99,7 +101,15 @@ def main(argv: list[str]) -> int:
                 total += n
             log.info("done: %s photos", total)
             return 0
+        from . import reputation
+        next_reputation = 0.0
         while True:
+            if time.monotonic() >= next_reputation:
+                try:
+                    reputation.recompute_all()
+                except Exception:
+                    log.exception("reputation update failed")
+                next_reputation = time.monotonic() + REPUTATION_EVERY_S
             if run_once(tagger) == 0:
                 time.sleep(IDLE_SLEEP_S)
     finally:

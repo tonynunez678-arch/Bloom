@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { fetchMe, type Me } from "@/lib/auth";
 import {
   MAX_CHECKIN_DISTANCE_M, deviceId, distanceM, getPosition, measureDownload,
   measureNoise, measureUpload, noiseBand, shrinkPhoto,
@@ -34,6 +35,8 @@ export default function CheckinPage() {
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   const [submit, setSubmit] = useState<Step<{ photoFailed: string | null }>>({ state: "idle" });
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  useEffect(() => { fetchMe().then(setMe); }, []);
 
   useEffect(() => {
     fetch(`/api/cafes/${id}`)
@@ -143,6 +146,11 @@ export default function CheckinPage() {
           <p>Thanks! Your report for <strong>{cafe.name}</strong> is live, and helps the next person find their spot.</p>
           {photo && !submit.value?.photoFailed && <p className="muted">Your photo is being tagged for lighting and style.</p>}
           {submit.value?.photoFailed && <p className="error">Your photo didn&apos;t upload: {submit.value.photoFailed}</p>}
+          {me === null && (
+            <p className="muted">
+              Anonymous blooms count half as much. <Link href={`/signin?new=1&next=/checkin/${id}`}>Create an account</Link> so your next ones count fully.
+            </p>
+          )}
           <Link className="primary" href="/">Back to cafes</Link>
         </section>
       </Shell>
