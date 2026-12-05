@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  MODES, describe, formatDistance, searchCafes,
-  type AttributeName, type CafeResult, type ModeKey,
+  MODES, describe, formatDistance, hasNoReports, searchCafes,
+  type AttributeName, type CafeResult, type Discovery, type ModeKey,
 } from "@/lib/api";
 
 // Leaflet touches `window`, so the map only renders in the browser.
@@ -33,6 +33,7 @@ export default function Home() {
   const [mode, setMode] = useState<ModeKey>("focus");
   const [center, setCenter] = useState<[number, number]>(DEFAULT_CENTER);
   const [cafes, setCafes] = useState<CafeResult[] | null>(null);
+  const [discovery, setDiscovery] = useState<Discovery | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const cardRefs = useRef(new Map<number, HTMLElement>());
@@ -41,7 +42,7 @@ export default function Home() {
     let cancelled = false;
     setError(null);
     searchCafes({ lat: center[0], lng: center[1], mode, radiusM: RADIUS_M })
-      .then((r) => { if (!cancelled) setCafes(r); })
+      .then((r) => { if (!cancelled) { setCafes(r.results); setDiscovery(r.discovery); } })
       .catch((e: Error) => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [mode, center]);
@@ -79,8 +80,16 @@ export default function Home() {
         <section className="list" aria-label="Cafes ranked by match">
           {error && <p className="status error">{error}</p>}
           {cafes === null && !error && <p className="status">Finding cafes…</p>}
-          {cafes?.length === 0 && <p className="status">No cafes within {RADIUS_M / 1000} km yet.</p>}
-          {cafes?.map((c) => (
+          {discovery?.status === "fetched" && discovery.added > 0 && (
+            <p className="status discovery">Found {discovery.added} new {discovery.added === 1 ? "cafe" : "cafes"} nearby.</p>
+          )}
+          {discovery?.status === "failed" && (
+            <p className="status">Couldn&apos;t reach OpenStreetMap to look for new cafes, so this shows the cafes Bloom already knows.</p>
+          )}
+          {cafes?.length === 0 && <p className="status">No cafes found within {RADIUS_M / 1000} km.</p>}
+          {cafes?.map((c) => {
+            const noReports = hasNoReports(c);
+            return (
             <article
               key={c.id}
               ref={(el) => { if (el) cardRefs.current.set(c.id, el); else cardRefs.current.delete(c.id); }}
@@ -94,19 +103,22 @@ export default function Home() {
               <div className="card-top">
                 <span className="card-name">{c.name}</span>
                 {c.in_full_bloom && <span className="bloom-badge">In full bloom</span>}
-                <span className="card-score">{Math.round(c.score)}</span>
+                {/* With no reports the score is just the neutral default, so don't show it. */}
+                <span className="card-score">{noReports ? "–" : Math.round(c.score)}</span>
               </div>
-              <div className="card-meta">{formatDistance(c.distance_m)} · {c.address}</div>
-              <div className="bar" aria-hidden><span style={{ width: `${c.score}%` }} /></div>
+              <div className="card-meta">{[formatDistance(c.distance_m), c.address].filter(Boolean).join(" · ")}</div>
+              {!noReports && <div className="bar" aria-hidden><span style={{ width: `${c.score}%` }} /></div>}
               <div className="chips">
-                {ATTRS_BY_MODE[mode].map((name) => {
-                  const text = describe(name, c.attributes[name]);
-                  return (
-                    <span key={name} className={text ? "chip" : "chip unknown"}>
-                      {ATTR_LABEL[name]}: {text ?? "no recent reports"}
-                    </span>
-                  );
-                })}
+                {noReports
+                  ? <span className="chip unknown">No reports yet. Be the first!</span>
+                  : ATTRS_BY_MODE[mode].map((name) => {
+                      const text = describe(name, c.attributes[name]);
+                      return (
+                        <span key={name} className={text ? "chip" : "chip unknown"}>
+                          {ATTR_LABEL[name]}: {text ?? "no recent reports"}
+                        </span>
+                      );
+                    })}
               </div>
               <div className="card-actions">
                 <Link className="plant-link" href={`/checkin/${c.id}`} onClick={(e) => e.stopPropagation()}>
@@ -114,7 +126,16 @@ export default function Home() {
                 </Link>
               </div>
             </article>
-          ))}
+            );
+          })}
+          {cafes !== null && (
+            <footer className="list-footer">
+              <p>Missing a cafe? <Link href="/add">Add it</Link></p>
+              <p className="attribution">
+                Cafe data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
+              </p>
+            </footer>
+          )}
         </section>
         <section className="map" aria-label="Map">
           <CafeMap center={center} cafes={cafes ?? []} selectedId={selectedId} onSelect={selectFromMap} />

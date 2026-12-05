@@ -22,7 +22,7 @@ To see ranked results before anyone has checked in, add FAKE demo check-ins (dev
 docker compose exec api python -m scripts.demo_checkins
 ```
 
-To start over with a fresh database (for example after the cafe list changes): `docker compose down -v`, then `docker compose up --build`. This deletes all check-ins and photos.
+To start over with a fresh database (for example after the cafe list changes or a new migration is added): `docker compose down -v`, then `docker compose up --build`. This deletes all check-ins and photos.
 
 ## Status
 
@@ -74,6 +74,20 @@ cd web
 npm install
 npm run dev        # http://localhost:3000, forwards /api/* to the API on :8000 (override with BLOOM_API_URL)
 ```
+
+## Finding cafes anywhere (`api/app/discovery.py`)
+
+Bloom starts with 16 hand-picked San Jose cafes, and finds the rest from [OpenStreetMap](https://www.openstreetmap.org):
+
+1. The map is split into grid squares of about 2 km. When someone searches (up to a 5 km radius), any square that hasn't been checked in the last 30 days is fetched from the Overpass API in one query.
+2. New cafes are saved with their OpenStreetMap ID, so they're never added twice. A hand-picked cafe within 80m with a matching name is linked to its OpenStreetMap entry instead of duplicated.
+3. Squares are claimed before fetching, so two searches at once don't both query Overpass. If Overpass is slow or down (12-second limit), the search returns the cafes Bloom already knows and the area is retried 10 minutes later.
+4. Cafes nobody has reported on show "No reports yet" instead of a score.
+5. **Add a missing cafe** (`POST /cafes`, page `/add`): a user standing in a cafe OpenStreetMap doesn't have can add it at their current location. A cafe with a matching name within 50m is rejected as a duplicate.
+
+Cafe data © OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright). The app shows this credit under the cafe list.
+
+The public Overpass server is shared and rate-limited, which is fine for development and light use. For a real launch, set `OVERPASS_URL` to a self-hosted Overpass instance, or import a regional extract (for example from Geofabrik) on a schedule.
 
 ## Photos and tagging
 

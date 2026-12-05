@@ -1,0 +1,21 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (sample written for tests, shaped like a real response)",
+  "osm3s": {"copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."},
+  "elements": [
+    {"type": "node", "id": 1001, "lat": 37.3336100, "lon": -121.8850800,
+     "tags": {"amenity": "cafe", "name": "Philz Coffee", "addr:housenumber": "118", "addr:street": "Paseo de San Antonio",
+              "addr:city": "San Jose", "addr:state": "CA", "addr:postcode": "95112", "cuisine": "coffee_shop"}},
+    {"type": "node", "id": 1002, "lat": 37.3311500, "lon": -121.8871000,
+     "tags": {"amenity": "cafe", "name": "Nirvana Soul Coffee"}},
+    {"type": "way", "id": 2001, "center": {"lat": 37.3350000, "lon": -121.8830000},
+     "tags": {"amenity": "cafe", "name": "Sample Bean Bar", "addr:housenumber": "50", "addr:street": "E Santa Clara St",
+              "addr:city": "San Jose"}},
+    {"type": "node", "id": 1003, "lat": 37.3320000, "lon": -121.8900000,
+     "tags": {"amenity": "cafe", "name": "Brand New Boba"}},
+    {"type": "node", "id": 1004, "lat": 37.3330000, "lon": -121.8860000,
+     "tags": {"amenity": "cafe"}},
+    {"type": "way", "id": 2002,
+     "tags": {"amenity": "cafe", "name": "Way Without Center"}}
+  ]
+}

@@ -26,7 +26,16 @@ export type CafeResult = {
   score: number;
   in_full_bloom: boolean;
   photo_url: string | null;
+  // seed: hand-picked; osm: found on OpenStreetMap; user: added by a Bloom user
+  source: "seed" | "osm" | "user";
   attributes: Record<AttributeName, Attribute>;
+};
+
+export type Discovery = {
+  // fetched: looked up new cafes on OpenStreetMap; cached: area checked recently;
+  // failed: OpenStreetMap unreachable; skipped: search area too large
+  status: "fetched" | "cached" | "failed" | "skipped";
+  added: number;
 };
 
 export async function searchCafes(params: {
@@ -34,7 +43,7 @@ export async function searchCafes(params: {
   lng: number;
   mode: ModeKey;
   radiusM: number;
-}): Promise<CafeResult[]> {
+}): Promise<{ results: CafeResult[]; discovery: Discovery }> {
   const q = new URLSearchParams({
     lat: String(params.lat),
     lng: String(params.lng),
@@ -44,8 +53,12 @@ export async function searchCafes(params: {
   });
   const res = await fetch(`/api/cafes?${q}`);
   if (!res.ok) throw new Error(`Search failed (${res.status})`);
-  const body = await res.json();
-  return body.results as CafeResult[];
+  return res.json();
+}
+
+/** True when nobody has reported anything about this cafe recently. */
+export function hasNoReports(c: CafeResult): boolean {
+  return Object.values(c.attributes).every((a) => a.value === null || a.confidence < MIN_CONFIDENCE);
 }
 
 // Below this confidence we say "no recent reports" instead of showing a value.

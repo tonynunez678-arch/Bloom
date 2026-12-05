@@ -130,3 +130,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .remove { margin-left: 12px; font-size: 14px; color: var(--muted); }
 .card-photo { display: block; width: 100%; height: 140px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; }
+
+/* --- Discovery ---------------------------------------------------------- */
+.status.discovery { color: var(--sage-dark); font-weight: 600; padding: 4px 4px 10px; }
+.list-footer { padding: 8px 4px 4px; font-size: 14px; color: var(--muted); }
+.list-footer p { margin: 4px 0; }
+.list-footer a { color: var(--coffee); font-weight: 600; }
+.list-footer .attribution, .list-footer .attribution a { font-size: 12px; font-weight: 400; color: var(--muted); }
+.field { display: block; margin: 10px 0; font-size: 14px; font-weight: 600; }
+.field input {
+  display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; font-weight: 400;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+}
