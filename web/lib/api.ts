@@ -35,7 +35,8 @@ export type Discovery = {
   // fetched: looked up new cafes on OpenStreetMap; cached: area checked recently;
   // failed: OpenStreetMap unreachable; skipped: search area too large;
   // limited: too many lookups recently (rate limit)
-  status: "fetched" | "cached" | "failed" | "skipped" | "limited";
+  // partial: most of the area loaded, part of it failed recently
+  status: "fetched" | "cached" | "failed" | "partial" | "skipped" | "limited";
   added: number;
 };
 

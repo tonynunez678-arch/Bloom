@@ -217,3 +217,15 @@ def test_add_missing_cafe(db):
     # A different cafe next door is fine.
     assert client.post("/cafes", json={"name": "Other Place", **here}).status_code == 201
     assert client.post("/cafes", json={"name": "x", **here}).status_code == 422
+
+
+@needs_db
+def test_partly_failed_area_reports_partial_not_failed(db, overpass):
+    discovery.discover(*SJSU, 2000)  # whole area loaded
+    with db() as c:
+        c.execute("""UPDATE discovered_cells SET last_error = 'HTTP 504', fetched_at = now() - interval '29 days 23 hours'
+                     WHERE ctid = (SELECT ctid FROM discovered_cells LIMIT 1)""")
+    assert discovery.discover(*SJSU, 2000).status == "partial"
+    with db() as c:
+        c.execute("UPDATE discovered_cells SET last_error = 'HTTP 504'")
+    assert discovery.discover(*SJSU, 2000).status == "failed"

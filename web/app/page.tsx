@@ -224,6 +224,9 @@ export default function Home() {
           {discovery?.status === "failed" && (
             <p className="status">Couldn&apos;t reach OpenStreetMap to look for more cafes here, so this shows the cafes Bloom already knows. It will try again in a few minutes.</p>
           )}
+          {discovery?.status === "partial" && (
+            <p className="status">Part of this area couldn&apos;t be loaded from OpenStreetMap yet, so a few cafes may be missing. Bloom will try again in a few minutes.</p>
+          )}
           {discovery?.status === "limited" && (
             <p className="status">Bloom has looked up a lot of new areas recently, so this shows the cafes it already knows. Try again in a bit.</p>
           )}

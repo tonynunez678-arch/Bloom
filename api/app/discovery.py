@@ -205,6 +205,7 @@ def same_name(a: str, b: str) -> bool:
 class DiscoveryResult:
     # skipped: search too wide; cached: area checked recently; fetched: looked
     # it up now; failed: lookup failed now or recently (retrying later);
+    # partial: most of the area is loaded but part of it failed recently;
     # limited: too many lookups (rate limit)
     status: str
     added: int = 0
@@ -232,13 +233,12 @@ def back_off_cells(c, cells: list[tuple[int, int]], error: str) -> None:
               (error[:1000], [a for a, _ in cells], [b for _, b in cells]))
 
 
-def recently_failed(c, cells: list[tuple[int, int]]) -> bool:
-    """Whether any of these cells is waiting to retry after a failed lookup."""
+def recently_failed(c, cells: list[tuple[int, int]]) -> int:
+    """How many of these cells are waiting to retry after a failed lookup."""
     return c.execute(
-        """SELECT EXISTS (SELECT 1 FROM discovered_cells
-                          WHERE last_error IS NOT NULL
-                            AND (cell_lat, cell_lng) IN (SELECT * FROM unnest(%s::int[], %s::int[])))
-           AS failed""",
+        """SELECT count(*) AS failed FROM discovered_cells
+           WHERE last_error IS NOT NULL
+             AND (cell_lat, cell_lng) IN (SELECT * FROM unnest(%s::int[], %s::int[]))""",
         ([a for a, _ in cells], [b for _, b in cells])).fetchone()["failed"]
 
 
@@ -295,7 +295,10 @@ def discover(lat: float, lng: float, radius_m: float,
         if not claimed:
             # Say so if part of this area is waiting to retry after a failure,
             # rather than quietly showing fewer cafes.
-            return DiscoveryResult("failed" if recently_failed(c, cells) else "cached")
+            failed = recently_failed(c, cells)
+            if failed == 0:
+                return DiscoveryResult("cached")
+            return DiscoveryResult("failed" if failed == len(cells) else "partial")
     if not allow():
         with conn() as c:
             unclaim_cells(c, claimed)
